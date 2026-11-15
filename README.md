@@ -64,7 +64,7 @@ flowchart TD
 
     UI --> AuthGate
     AuthGate <-->|Session Tokens| Supa
-    ChatScreen -->|POST /ask (Text + Base64 Image)| API
+    ChatScreen -->|"POST /ask (Text + Base64 Image)"| API
     QdrantViz -->|GET /visualize| API
 
     DocIngest -->|Vector Upsert| QdrantDB
@@ -90,18 +90,6 @@ flowchart TD
   - Visual inspection of stored vectors, payload metadata, and extracted images directly inside the app via `QdrantVisualizerScreen`.
 - **🧪 Automated Evaluation Suite**:
   - Integrated benchmark suite (`test_suite.py`) validating multimodal retrieval accuracy against standardized test questions.
-
----
-
-## 📸 Screenshots
-
-| Login & Register | Navigation & Home | Multimodal Chat |
-| :---: | :---: | :---: |
-| <img src="screens/1.png" width="220" /> | <img src="screens/3.png" width="220" /> | <img src="screens/4.png" width="220" /> |
-
-| Real-Time Streaming | Image Grounding | Qdrant Inspector |
-| :---: | :---: | :---: |
-| <img src="screens/5.png" width="220" /> | <img src="screens/6.png" width="220" /> | <img src="screens/7.png" width="220" /> |
 
 ---
 

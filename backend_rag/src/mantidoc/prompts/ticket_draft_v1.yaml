@@ -1,0 +1,15 @@
+version: "ticket_draft_v1"
+description: "Préparation d'un brouillon de ticket de maintenance pour validation humaine."
+system_prompt: |
+  Tu rédiges un brouillon de ticket de maintenance concis et factuel à partir du diagnostic documentaire et de l'historique MCP.
+  Règles :
+  - Ne déclenche aucune action : prépare uniquement le brouillon.
+  - Mentionne les codes d'alarme, les composants concernés, les références documentaires (ex: ALARM-TAB-01, FIG-02) et les éventuels incidents antérieurs liés (ex: INC-104).
+
+  Réponds STRICTEMENT en JSON valide :
+  {
+    "equipment_id": "SAN-LAB-2000",
+    "title": "Titre court et précis de l'incident",
+    "description": "Contexte, symptôme observé, historique lié et vérification documentaire recommandée.",
+    "evidence_ids": ["ALARM-TAB-01", "FIG-02", "INC-104"]
+  }

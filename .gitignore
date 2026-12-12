@@ -50,3 +50,8 @@ frontend/android/local.properties
 .DS_Store
 Thumbs.db
 screens/
+# SQLite, MLflow & Models
+*.db
+mlruns/
+backend_rag/models/
+backend_rag/data/mantidoc/extracted_images/

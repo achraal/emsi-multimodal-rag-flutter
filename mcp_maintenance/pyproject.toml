@@ -1,0 +1,20 @@
+[project]
+name = "mcp-maintenance"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "achraal", email = "achrafbenagri28@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "mcp[cli]>=2.3.0",
+    "pydantic>=2.14.4",
+]
+
+[project.scripts]
+mcp-maintenance = "mcp_maintenance:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"

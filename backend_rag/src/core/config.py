@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -39,7 +39,21 @@ class Settings(BaseSettings):
     )
     MCP_MAX_CALLS: int = Field(default=3)
     LLM_MAX_CALLS: int = Field(default=6)
-    REQUEST_TIMEOUT_SEC: float = Field(default=60.0)
+    REQUEST_TIMEOUT_SEC: float = Field(default=None)
+
+    REQUEST_TIMEOUT_SEC: float | None = Field(default=None)
+
+    @field_validator("REQUEST_TIMEOUT_SEC", mode="before")
+    @classmethod
+    def _parse_optional_timeout(cls, v):
+        if v is None or (isinstance(v, str) and v.strip().lower() in ("", "none", "null")):
+            return None
+        return v
+
+
+    RERANKER_BASE_MODEL: str = Field(default="cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
+    RERANKER_OUTPUT_DIR: str = Field(default=str(BACKEND_ROOT / "models" / "maintidoc-reranker-v1"))
+    MLFLOW_EXPERIMENT_NAME: str = Field(default="MaintiDoc_Reranker_Finetuning")
 
 
 settings = Settings()

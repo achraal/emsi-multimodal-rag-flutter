@@ -1,43 +1,36 @@
-import os, json, asyncio, base64, time, re
+"""Routeur FastAPI dédié à l'assistant EMSI (utilisant les singletons partagés core/)."""
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import re
+import time
 from io import BytesIO
 from typing import Optional
 from urllib.parse import quote
+
 import numpy as np
-from PIL import Image
-from dotenv import load_dotenv
-from fastapi import FastAPI, Request
-from pydantic import BaseModel
-from fastapi.responses import StreamingResponse, HTMLResponse
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from sentence_transformers import SentenceTransformer
-from langchain_ollama import ChatOllama, OllamaEmbeddings
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse, StreamingResponse
 from langchain_core.messages import HumanMessage, SystemMessage
-from qdrant_client import QdrantClient
+from langchain_ollama import ChatOllama, OllamaEmbeddings
+from PIL import Image
+from pydantic import BaseModel
 from qdrant_client import models
 
-load_dotenv()
+from src.core.config import settings
+from src.core.engines import get_clip_model, get_qdrant_client
 
-app = FastAPI(title="EMSI Multimodal RAG API (bge-m3 + CLIP)")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-extracted_images_dir = os.path.join("data", "extracted_images")
-os.makedirs(extracted_images_dir, exist_ok=True)
-app.mount("/images", StaticFiles(directory=extracted_images_dir), name="images")
+router = APIRouter(tags=["EMSI Assistant"])
 
 # ---------------------------------------------------------------------
-# Configuration
+# Configuration & Modèles (partagés via src.core)
 # ---------------------------------------------------------------------
-collection_name = os.getenv("QDRANT_COLLECTION_NAME")
-TOP_N = int(os.getenv("RAG_K_NEIGHBORS", 8))
-TEXT_SCORE_MIN = float(os.getenv("TEXT_SCORE_MIN", 0.20))       # bge-m3, cosinus texte->texte abaissé pour requêtes courtes
-CLIP_IMG2IMG_MIN = float(os.getenv("CLIP_IMG2IMG_MIN", 0.52))   # CLIP image->image tolérant au recadrage
+collection_name = settings.QDRANT_COLLECTION_NAME
+TOP_N = settings.RAG_K_NEIGHBORS
+TEXT_SCORE_MIN = settings.TEXT_SCORE_MIN
+CLIP_IMG2IMG_MIN = settings.CLIP_IMG2IMG_MIN
 
 MSG_NOT_FOUND = "Désolé, je ne trouve pas cette information précise dans les brochures de l'EMSI."
 MSG_NO_IMAGE_MATCH = (
@@ -69,38 +62,32 @@ INJECTION_PATTERNS = (
     r"bypass",
 )
 
-# Mots-clés déclenchant l'affichage d'une image associée à la page trouvée
 VISUAL_KEYWORDS = (
     "image", "photo", "schéma", "schema", "graphique", "visuel", "illustration",
     "infographie", "affiche", "logo", "portrait", "qui est", "montre", "campus",
     "filière", "filieres", "filières", "cursus", "organigramme", "directeur", "carte"
 )
 
-# Mots-clés qui préfèrent la page entière (schéma/carte) plutôt qu'une photo isolée
 FULL_PAGE_KEYWORDS = (
     "schéma", "schema", "organigramme", "filière", "filieres", "filières",
     "cursus", "carte", "campus", "chiffres", "infographie", "tableau", "programme"
 )
 
-# Routage vers Option-IIR.pdf (sans exclure totalement la brochure générale si besoin)
 IIR_KEYWORDS = (
     "iir", "informatique", "réseaux", "reseaux", "développement", "developpement",
     "ia", "intelligence artificielle", "cybersécurité", "cybersecurite", "miage",
     "dsi", "devops", "big data", "data science", "cloud", "s8", "s9", "s10", "option"
 )
 
-client = QdrantClient(host=os.getenv("QDRANT_HOST"), port=int(os.getenv("QDRANT_PORT")))
-
 text_embeddings = OllamaEmbeddings(
-    model=os.getenv("EMBEDDING_MODEL"),
-    base_url=os.getenv("OLLAMA_BASE_URL"),
+    model=settings.EMBEDDING_MODEL,
+    base_url=settings.OLLAMA_BASE_URL,
     keep_alive=10,
 )
-clip_image_model = SentenceTransformer(os.getenv("CLIP_IMAGE_MODEL"), local_files_only=True)
 
 llm = ChatOllama(
-    model=os.getenv("LLM_MODEL"),
-    base_url=os.getenv("OLLAMA_BASE_URL"),
+    model=settings.LLM_MODEL,
+    base_url=settings.OLLAMA_BASE_URL,
     num_ctx=8192,
     num_predict=1024,
     temperature=0.1,
@@ -122,14 +109,14 @@ def encode_image_for_vlm(pil_img: Image.Image, max_size: int = 384) -> str:
     buf = BytesIO()
     img.save(buf, format="JPEG", quality=80)
     return base64.b64encode(buf.getvalue()).decode("utf-8")
-    
-    
+
+
 def is_prompt_injection(text: str) -> bool:
     if not text:
         return False
     lowered = text.lower()
     return any(re.search(pattern, lowered) for pattern in INJECTION_PATTERNS)
-    
+
 
 def resolve_image_url(base_url: str, payload: dict, prefer_full_page: bool = False) -> str:
     """Choisit soit la page complète (schéma/organigramme), soit le portrait/photo extraite."""
@@ -138,7 +125,7 @@ def resolve_image_url(base_url: str, payload: dict, prefer_full_page: bool = Fal
         fn = md.get("page_image_filename")
     else:
         fn = md.get("image_filename") or md.get("page_image_filename")
-    return f"{base_url}/images/{quote(fn)}" if fn else ""
+    return f"{base_url}/images/emsi/{quote(fn)}" if fn else ""
 
 
 def build_text_filter(category: Optional[str]):
@@ -155,7 +142,7 @@ def build_text_filter(category: Optional[str]):
 
 
 def text_search(vec, limit=8, category: Optional[str] = None):
-    return client.query_points(
+    return get_qdrant_client().query_points(
         collection_name=collection_name,
         query=vec,
         using="text",
@@ -166,7 +153,7 @@ def text_search(vec, limit=8, category: Optional[str] = None):
 
 
 def clip_search(vec, limit=5, threshold=None):
-    return client.query_points(
+    return get_qdrant_client().query_points(
         collection_name=collection_name,
         query=vec,
         using="image",
@@ -174,9 +161,11 @@ def clip_search(vec, limit=5, threshold=None):
         score_threshold=threshold,
     ).points
 
+
 def fixed_message_stream(message: str, mode: str = "FALLBACK_EMPTY"):
     async def gen():
         yield message
+
     headers = {
         "Cache-Control": "no-cache",
         "Connection": "keep-alive",
@@ -186,11 +175,6 @@ def fixed_message_stream(message: str, mode: str = "FALLBACK_EMPTY"):
         "X-RAG-Top-Score": "0.0",
     }
     return StreamingResponse(gen(), media_type="text/plain; charset=utf-8", headers=headers)
-
-# def fixed_message_stream(message: str):
-#     async def gen():
-#         yield message
-#     return StreamingResponse(gen(), media_type="text/plain; charset=utf-8")
 
 
 SYSTEM_PROMPT = f"""Tu es l'assistant officiel de l'EMSI (École Marocaine des Sciences de l'Ingénieur).
@@ -212,15 +196,14 @@ SOURCE_REF: nom_du_fichier.pdf | numero_page"""
 
 
 # ---------------------------------------------------------------------
-# Endpoint principal
+# Endpoint principal (/ask)
 # ---------------------------------------------------------------------
-@app.post("/ask")
+@router.post("/ask")
 async def ask_pdf(query: Query, request: Request):
     t0 = time.time()
     raw_question = query.question.strip()
     base_url = str(request.base_url).rstrip("/")
 
-    # --- Image utilisateur ---
     user_pil_img, user_b64 = None, None
     if query.image_base64:
         try:
@@ -239,7 +222,7 @@ async def ask_pdf(query: Query, request: Request):
         return fixed_message_stream(MSG_SECURITY_ALERT, mode="SECURITY_BLOCKED")
     prefer_full_page = any(kw in q_lower for kw in FULL_PAGE_KEYWORDS)
 
-    print(f"\n[1/5] Question : '{question_text}' | Image jointe : {has_user_image}")
+    print(f"\n[EMSI 1/5] Question : '{question_text}' | Image jointe : {has_user_image}")
 
     context_blocks = []
     display_image_payload = None
@@ -247,14 +230,12 @@ async def ask_pdf(query: Query, request: Request):
     hits = []
     is_visual_question = False
 
-    # =================================================================
-    # MODE A : l'utilisateur envoie une image (CLIP image -> image)
-    # =================================================================
     if has_user_image:
-        vec = await asyncio.to_thread(lambda: clip_image_model.encode(user_pil_img).tolist())
+        clip_model = get_clip_model()
+        vec = await asyncio.to_thread(lambda: clip_model.encode(user_pil_img).tolist())
         hits = await asyncio.to_thread(clip_search, vec, 5)
         matches = [h for h in hits if h.score >= CLIP_IMG2IMG_MIN][:2]
-        print(f"[2/5] CLIP image->image : {[round(h.score, 2) for h in hits]} | retenus : {len(matches)}")
+        print(f"[EMSI 2/5] CLIP image->image : {[round(h.score, 2) for h in hits]} | retenus : {len(matches)}")
 
         if not matches:
             return fixed_message_stream(MSG_NO_IMAGE_MATCH)
@@ -283,19 +264,14 @@ async def ask_pdf(query: Query, request: Request):
                     context_blocks.append(
                         f"[Page complémentaire | {md.get('source')} p.{md.get('page')}]\n{h.payload.get('page_content')}"
                     )
-
-    # =================================================================
-    # MODE B : question texte uniquement (recherche pure bge-m3 -> page complète)
-    # =================================================================
     else:
         qvec = await asyncio.to_thread(text_embeddings.embed_query, question_text)
-        print(f"[2/5] Embedding bge-m3 généré en {time.time() - t0:.2f}s")
+        print(f"[EMSI 2/5] Embedding bge-m3 généré en {time.time() - t0:.2f}s")
 
         is_iir_query = any(kw in q_lower for kw in IIR_KEYWORDS)
         t1 = time.time()
 
         if is_iir_query:
-            print("[Routage] Question IT détectée -> priorité Option-IIR.pdf + complément Brochure générale")
             iir_hits, gen_hits = await asyncio.gather(
                 asyncio.to_thread(text_search, qvec, max(4, TOP_N - 2), "iir"),
                 asyncio.to_thread(text_search, qvec, 3, "general"),
@@ -309,7 +285,7 @@ async def ask_pdf(query: Query, request: Request):
         else:
             hits = await asyncio.to_thread(text_search, qvec, TOP_N, None)
 
-        print(f"[3/5] Qdrant en {time.time() - t1:.2f}s | pages retenues : {len(hits)}")
+        print(f"[EMSI 3/5] Qdrant en {time.time() - t1:.2f}s | pages retenues : {len(hits)}")
 
         if not hits:
             return fixed_message_stream(MSG_NOT_FOUND)
@@ -325,10 +301,7 @@ async def ask_pdf(query: Query, request: Request):
             if i == 1 and is_visual_question:
                 display_image_payload = h.payload
 
-    # --- Construction du prompt ---
-    print(f"[4/5] Contexte : {len(context_blocks)} pages | image à afficher : {bool(display_image_payload)}")
     context_str = "\n\n---\n\n".join(context_blocks)
-
     user_prompt = (
         f"CONTEXTE FOURNI :\n{context_str}\n\n"
         f"QUESTION DE L'UTILISATEUR :\n<user_query>\n{question_text}\n</user_query>"
@@ -340,9 +313,8 @@ async def ask_pdf(query: Query, request: Request):
 
     messages = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=human_content)]
 
-    # --- Streaming ---
     async def generate_stream():
-        first_token, t_gen = True, time.time()
+        first_token = True
         full_response = ""
         buffer = ""
 
@@ -351,12 +323,9 @@ async def ask_pdf(query: Query, request: Request):
                 if chunk.content:
                     cleaned = chunk.content.replace("[/INST]", "").replace("</s>", "")
                     if cleaned:
-                        if first_token:
-                            print(f"[5/5] Premier token après {time.time() - t_gen:.2f}s")
-                            first_token = False
+                        first_token = False
                         full_response += cleaned
                         buffer += cleaned
-                        # On retient le buffer dès que "SOURCE" commence à apparaître
                         if "SOURCE" not in buffer:
                             yield buffer
                             buffer = ""
@@ -369,7 +338,6 @@ async def ask_pdf(query: Query, request: Request):
             yield "Désolé, le modèle n'a pas pu finaliser sa réponse."
             return
 
-        # Extraction propre sans regex
         cited_source, cited_page = None, None
         if "SOURCE_REF:" in full_response:
             ref_part = full_response.split("SOURCE_REF:")[-1].strip().splitlines()[0]
@@ -384,27 +352,22 @@ async def ask_pdf(query: Query, request: Request):
         if clean_tail:
             yield clean_tail
 
-        # Ne jamais joindre d'image si l'info est absente, hors-sujet ou bloquée par sécurité
         clean_full_lower = full_response.split("SOURCE_REF:")[0].lower()
         if (
             "je ne trouve pas cette information" in clean_full_lower
             or "uniquement aux questions concernant l'emsi" in clean_full_lower
             or "alerte sécurité" in clean_full_lower
         ):
-            print("Réponse de refus/alerte sécurité -> aucune image jointe.\n")
             return
 
-        # Sélection de la VRAIE image correspondant à la page citée par le LLM
         final_image_payload = display_image_payload
         if not has_user_image and is_visual_question and cited_source and cited_page is not None:
             for h in hits:
                 md = h.payload.get("metadata", {})
                 if md.get("source") == cited_source and md.get("page") == cited_page:
                     final_image_payload = h.payload
-                    print(f"[Image] Alignée sur la source du LLM : {cited_source} p.{cited_page}")
                     break
 
-        # Éviter d'afficher le badge "TOP SCHOOL" de la page 1 d'Option-IIR.pdf sur une question texte
         if not has_user_image and final_image_payload:
             md_img = final_image_payload.get("metadata", {})
             if md_img.get("source") == "Option-IIR.pdf" and md_img.get("page") == 1 and not prefer_full_page:
@@ -414,7 +377,6 @@ async def ask_pdf(query: Query, request: Request):
             url = resolve_image_url(base_url, final_image_payload, prefer_full_page=prefer_full_page)
             if url:
                 yield f"\n\n![Image]({url})"
-        print(f"Réponse complète envoyée (total {time.time() - t0:.2f}s)\n")
 
     active_results = matches if has_user_image else hits[:5]
     retrieved_debug = [
@@ -433,14 +395,15 @@ async def ask_pdf(query: Query, request: Request):
     }
     return StreamingResponse(generate_stream(), media_type="text/plain; charset=utf-8", headers=headers)
 
+
 # ---------------------------------------------------------------------
-# Visualisation (Dashboard Graphe Qdrant Pro)
+# Visualisation (/visualize)
 # ---------------------------------------------------------------------
-@app.get("/visualize", response_class=HTMLResponse)
+@router.get("/visualize", response_class=HTMLResponse)
 async def visualize_db(request: Request):
     base_url = str(request.base_url).rstrip("/")
     try:
-        points, _ = client.scroll(
+        points, _ = get_qdrant_client().scroll(
             collection_name=collection_name,
             limit=300,
             with_payload=True,
@@ -459,7 +422,7 @@ async def visualize_db(request: Request):
             md = payload.get("metadata", {})
             if md.get("type") == "photo":
                 continue
-            
+
             vector_dict = p.vector
             if isinstance(vector_dict, dict):
                 vec = vector_dict.get("text")
@@ -473,7 +436,7 @@ async def visualize_db(request: Request):
 
             fn = md.get("image_filename") or md.get("page_image_filename")
             cat = md.get("category", "general")
-            
+
             if cat == "general":
                 general_count += 1
                 color = "#007A3D"
@@ -481,8 +444,8 @@ async def visualize_db(request: Request):
                 iir_count += 1
                 color = "#2563EB"
 
-            source_name = md.get('source', 'Brochure-EMSI.pdf')
-            page_num = md.get('page', '?')
+            source_name = md.get("source", "Brochure-EMSI.pdf")
+            page_num = md.get("page", "?")
 
             nodes.append({
                 "id": str(p.id),
@@ -490,14 +453,13 @@ async def visualize_db(request: Request):
                 "title": f"<b>{source_name}</b><br>Page : {page_num}<br>Catégorie : {cat}",
                 "color": color,
                 "category": cat,
-                "img_url": f"{base_url}/images/{quote(str(fn))}" if fn else "",
+                "img_url": f"{base_url}/images/emsi/{quote(str(fn))}" if fn else "",
                 "full_payload": json.dumps(payload, indent=2, ensure_ascii=False, default=str),
             })
             vectors_list.append((str(p.id), np.array(vec, dtype=float)))
         except Exception:
             continue
 
-    # Calcul des arêtes par similarité cosinus
     for i, (id_a, vec_a) in enumerate(vectors_list):
         norm_a = np.linalg.norm(vec_a)
         if norm_a == 0:
@@ -536,8 +498,6 @@ async def visualize_db(request: Request):
 </style>
 </head>
 <body class="h-full flex flex-col text-slate-900 overflow-hidden">
-
-  <!-- Top Navigation Header -->
   <header class="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between shadow-xs z-10">
     <div class="flex items-center gap-3">
       <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 font-bold shadow-xs">
@@ -551,8 +511,6 @@ async def visualize_db(request: Request):
         <p class="text-xs text-slate-500">Supervision de la base vectorielle Qdrant & Similarités sémantiques</p>
       </div>
     </div>
-
-    <!-- Statistiques & Filtres rapides -->
     <div class="flex items-center gap-4">
       <div class="hidden md:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">
         <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Brochure Générale ({general_count})
@@ -566,26 +524,20 @@ async def visualize_db(request: Request):
     </div>
   </header>
 
-  <!-- Main Content Layout -->
   <div class="flex-1 flex flex-col md:flex-row relative overflow-hidden">
-    
-    <!-- Canvas Graphe Vis-Network -->
     <div class="flex-1 relative bg-white" id="network-container">
       <div id="network" class="w-full h-full"></div>
-      
-      <!-- Barre d'outils flottante -->
       <div class="absolute bottom-4 left-4 bg-white/90 backdrop-blur border border-slate-200 shadow-md rounded-2xl p-1.5 flex items-center gap-1 z-10">
-        <button onclick="network.fit()" title="Recentrer la vue" class="p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition flex items-center gap-1 text-xs font-medium">
+        <button onclick="network.fit()" class="p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition flex items-center gap-1 text-xs font-medium">
           <span class="material-symbols-outlined text-sm">fit_screen</span> Recadrer
         </button>
         <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
-        <button onclick="togglePhysics()" id="physics-btn" title="Activer/Désactiver physique" class="p-2 hover:bg-slate-100 rounded-xl text-emerald-700 bg-emerald-50 transition flex items-center gap-1 text-xs font-semibold">
+        <button onclick="togglePhysics()" id="physics-btn" class="p-2 hover:bg-slate-100 rounded-xl text-emerald-700 bg-emerald-50 transition flex items-center gap-1 text-xs font-semibold">
           <span class="material-symbols-outlined text-sm">toys</span> Physique: ON
         </button>
       </div>
     </div>
 
-    <!-- Panneau Latéral d'Inspection Payload -->
     <div class="w-full md:w-[420px] bg-white border-t md:border-t-0 md:border-l border-slate-200 flex flex-col shadow-lg z-10">
       <div class="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -596,110 +548,58 @@ async def visualize_db(request: Request):
           <span class="material-symbols-outlined text-xs">content_copy</span> Copier
         </button>
       </div>
-
-      <!-- Aperçu Image (si présent) -->
       <div id="image-container" class="hidden p-4 border-b border-slate-200 bg-slate-900 text-center">
         <img id="panel-img" src="" alt="Aperçu document" class="max-h-40 mx-auto rounded-lg border border-slate-700 shadow-sm object-contain">
         <span class="text-[11px] text-slate-400 mt-1 block">Visuel extrait de la page indexée</span>
       </div>
-
-      <!-- Corps Payload JSON -->
       <div class="flex-1 p-4 overflow-y-auto bg-slate-900 text-emerald-400 font-mono text-xs">
         <pre id="panel-content" class="whitespace-pre-wrap leading-relaxed">{{
   "status": "Cliquez sur un nœud dans le graphe pour inspecter son payload complet"
 }}</pre>
       </div>
-
-      <div class="p-3 bg-slate-50 border-t border-slate-200 text-center">
-        <p class="text-[11px] text-slate-500">EMSI Multimodal RAG Engine • Qdrant Vector DB</p>
-      </div>
     </div>
-
   </div>
 
 <script>
   const rawNodes = {nodes_json};
   const rawEdges = {edges_json};
-
   const nodes = new vis.DataSet(rawNodes);
   const edges = new vis.DataSet(rawEdges);
-  const container = document.getElementById('network');
-  const data = {{ nodes: nodes, edges: edges }};
-  
-  const options = {{
-    nodes: {{
-      shape: 'dot',
-      size: 18,
-      font: {{ size: 12, face: 'Plus Jakarta Sans', color: '#0f172a', bold: true }},
-      borderWidth: 2,
-      shadow: true
-    }},
-    edges: {{
-      color: {{ color: '#cbd5e1', highlight: '#007A3D' }},
-      width: 1.5,
-      smooth: {{ type: 'continuous' }}
-    }},
-    physics: {{
-      stabilization: true,
-      barnesHut: {{ gravitationalConstant: -3000, springLength: 140, springConstant: 0.04 }}
-    }},
+  const network = new vis.Network(document.getElementById('network'), {{ nodes, edges }}, {{
+    nodes: {{ shape: 'dot', size: 18, font: {{ size: 12, face: 'Plus Jakarta Sans', color: '#0f172a', bold: true }}, borderWidth: 2, shadow: true }},
+    edges: {{ color: {{ color: '#cbd5e1', highlight: '#007A3D' }}, width: 1.5, smooth: {{ type: 'continuous' }} }},
+    physics: {{ stabilization: true, barnesHut: {{ gravitationalConstant: -3000, springLength: 140, springConstant: 0.04 }} }},
     interaction: {{ hover: true, tooltipDelay: 200 }}
-  }};
-
-  const network = new vis.Network(container, data, options);
+  }});
   let physicsEnabled = true;
-
   function togglePhysics() {{
     physicsEnabled = !physicsEnabled;
     network.setOptions({{ physics: physicsEnabled }});
     const btn = document.getElementById('physics-btn');
-    if (physicsEnabled) {{
-      btn.className = "p-2 hover:bg-slate-100 rounded-xl text-emerald-700 bg-emerald-50 transition flex items-center gap-1 text-xs font-semibold";
-      btn.innerHTML = '<span class="material-symbols-outlined text-sm">toys</span> Physique: ON';
-    }} else {{
-      btn.className = "p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition flex items-center gap-1 text-xs font-semibold";
-      btn.innerHTML = '<span class="material-symbols-outlined text-sm">toys</span> Physique: OFF';
-    }}
+    btn.innerHTML = physicsEnabled ? '<span class="material-symbols-outlined text-sm">toys</span> Physique: ON' : '<span class="material-symbols-outlined text-sm">toys</span> Physique: OFF';
   }}
-
-  // Sélection d'un nœud
   network.on("click", p => {{
     if (!p.nodes.length) return;
     const n = nodes.get(p.nodes[0]);
     document.getElementById('panel-title').innerText = n.label;
     document.getElementById('panel-content').innerText = n.full_payload;
-    
     const imgBox = document.getElementById('image-container');
-    const imgEl = document.getElementById('panel-img');
     if (n.img_url && n.img_url.trim() !== '') {{
-      imgEl.src = n.img_url;
+      document.getElementById('panel-img').src = n.img_url;
       imgBox.classList.remove('hidden');
     }} else {{
       imgBox.classList.add('hidden');
     }}
   }});
-
-  // Recherche en temps réel
   document.getElementById('search-input').addEventListener('input', function(e) {{
     const term = e.target.value.toLowerCase();
-    if (!term) {{
-      nodes.forEach(node => nodes.update({{id: node.id, color: node.category === 'general' ? '#007A3D' : '#2563EB', opacity: 1}}));
-      return;
-    }}
     nodes.forEach(node => {{
-      const match = node.label.toLowerCase().includes(term) || node.full_payload.toLowerCase().includes(term);
-      nodes.update({{
-        id: node.id,
-        color: match ? '#D97706' : '#cbd5e1',
-        opacity: match ? 1 : 0.3
-      }});
+      const match = !term || node.label.toLowerCase().includes(term) || node.full_payload.toLowerCase().includes(term);
+      nodes.update({{ id: node.id, color: match ? (term ? '#D97706' : (node.category === 'general' ? '#007A3D' : '#2563EB')) : '#cbd5e1', opacity: match ? 1 : 0.3 }});
     }});
   }});
-
   function copyPayload() {{
-    const text = document.getElementById('panel-content').innerText;
-    navigator.clipboard.writeText(text);
-    alert('Payload JSON copié dans le presse-papiers !');
+    navigator.clipboard.writeText(document.getElementById('panel-content').innerText);
   }}
 </script>
 </body>

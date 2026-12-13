@@ -334,7 +334,7 @@ cli = [
 [[package]]
 name = "mcp-maintenance"
 version = "0.1.0"
-source = { editable = "." }
+source = { virtual = "." }
 dependencies = [
     { name = "mcp", extra = ["cli"] },
     { name = "pydantic" },

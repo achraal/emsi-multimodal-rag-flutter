@@ -1,0 +1,690 @@
+\documentclass[11pt,a4paper,titlepage]{report}
+
+% ===================================================
+% PACKAGES ET CONFIGURATIONS GLOBALES
+% ===================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{xurl}
+\usepackage[raggedright]{titlesec}
+\usepackage{geometry}
+\geometry{top=2.2cm, bottom=2.2cm, left=2.2cm, right=2.2cm}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows.meta,positioning,fit,backgrounds}
+\usepackage{enumitem}
+
+\makeatletter
+\renewcommand{\@pnumwidth}{2.5em}
+\renewcommand{\@tocrmarg}{3.5em}
+\makeatother
+
+% Palette de couleurs
+\definecolor{emsigreen}{HTML}{007A3D}
+\definecolor{emsidark}{HTML}{064E3B}
+\definecolor{mantiteal}{HTML}{0F766E}
+\definecolor{qdrantred}{HTML}{DC2626}
+\definecolor{flutterblue}{HTML}{02569B}
+\definecolor{mcpindigo}{HTML}{4F46E5}
+\definecolor{codegray}{HTML}{F8FAFC}
+\definecolor{bordergray}{HTML}{CBD5E1}
+\definecolor{darkslate}{HTML}{0F172A}
+\definecolor{commentgreen}{HTML}{16A34A}
+\definecolor{keywordblue}{HTML}{2563EB}
+\definecolor{stringorange}{HTML}{D97706}
+
+\renewcommand{\thesection}{\thechapter.\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+
+% Autoriser la coupure propre des chemins et identifiants dans \texttt{}
+\let\oldtexttt\texttt
+\renewcommand{\texttt}[1]{%
+  \begingroup
+  \ttfamily
+  \hyphenchar\font=`\-
+  \sloppy
+  #1%
+  \endgroup
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=emsidark,
+    citecolor=flutterblue,
+    urlcolor=emsigreen,
+    pdftitle={Documentation Technique Complete - Plateforme RAG Multimodale & Agentique},
+    pdfauthor={Achraf Ait Lahcen}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{darkslate!65} AitLahcen Platform --- Documentation Technique Complète}
+\fancyhead[R]{\footnotesize\color{darkslate!65} EMSI RAG \& MaintiDoc SAN}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Définition du langage Dart pour listings
+\lstdefinelanguage{Dart}{
+  morekeywords={
+    abstract, as, assert, async, await, break, case, catch, class, const,
+    continue, covariant, default, deferred, do, dynamic, else, enum, export,
+    extends, extension, external, factory, false, final, finally, for,
+    Function, get, hide, if, implements, import, in, interface, is, late,
+    library, mixin, new, null, on, operator, part, required, rethrow, return,
+    set, show, static, super, switch, sync, this, throw, true, try, typedef,
+    var, void, while, with, yield
+  },
+  morekeywords=[2]{
+    bool, double, int, num, String, List, Map, Set, Future, Stream,
+    Widget, BuildContext, StatelessWidget, StatefulWidget, State,
+    Color, Uint8List, Duration, DateTime, Uri, AuthState, AuthException,
+    JsonMap, MaintiDocMessage, ChatMessage
+  },
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]',
+  morestring=[b]",
+}
+
+\lstdefinestyle{codestyle}{
+    backgroundcolor=\color{codegray},
+    commentstyle=\color{commentgreen}\itshape,
+    keywordstyle=\color{keywordblue}\bfseries,
+    numberstyle=\tiny\color{gray},
+    stringstyle=\color{stringorange},
+    basicstyle=\ttfamily\footnotesize\color{darkslate},
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=7pt,
+    showspaces=false,
+    showstringspaces=false,
+    tabsize=2,
+    frame=single,
+    rulecolor=\color{bordergray},
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {à}{{\`a}}1 {è}{{\`e}}1 {ì}{{\`i}}1 {ò}{{\`o}}1 {ù}{{\`u}}1
+        {À}{{\`A}}1 {È}{{\`E}}1 {Ì}{{\`I}}1 {Ò}{{\`O}}1 {Ù}{{\`U}}1
+        {ä}{{\"a}}1 {ë}{{\"e}}1 {ï}{{\"i}}1 {ö}{{\"o}}1 {ü}{{\"u}}1
+        {â}{{\^a}}1 {ê}{{\^e}}1 {î}{{\^i}}1 {ô}{{\^o}}1 {û}{{\^u}}1
+        {ç}{{\c c}}1 {Ç}{{\c C}}1
+}
+\lstset{style=codestyle}
+
+% Boîtes d'information
+\newtcolorbox{techbox}[2][]{
+    enhanced,
+    breakable,
+    colback=white,
+    colframe=emsigreen,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily,
+    title={#2},
+    boxrule=0.9pt,
+    arc=2mm,
+    left=8pt, right=8pt, top=6pt, bottom=6pt,
+    #1
+}
+
+\newtcolorbox{warnbox}[2][]{
+    enhanced,
+    breakable,
+    colback=stringorange!5,
+    colframe=stringorange,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily,
+    title={#2},
+    boxrule=0.9pt,
+    arc=2mm,
+    left=8pt, right=8pt, top=6pt, bottom=6pt,
+    #1
+}
+
+\titleformat{\chapter}[hang]
+  {\normalfont\huge\bfseries\color{emsidark}}
+  {Chapitre \thechapter\ :}
+  {0.5em}
+  {}
+\titlespacing*{\chapter}{0pt}{-15pt}{15pt}
+
+% ======================================================
+% DOCUMENT
+% ======================================================
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{1cm}
+    {\Large\bfseries\color{emsigreen} ÉCOLE MAROCAINE DES SCIENCES DE L'INGÉNIEUR (EMSI)\par}
+    \vspace{0.3cm}
+    {\large Filière Ingénierie Informatique et Réseaux (IIR) --- Option 5DSIG2\par}
+    \vspace{2.5cm}
+
+    \begin{tcolorbox}[colback=emsigreen!6!white,colframe=emsigreen,arc=4mm,boxrule=1.5pt]
+        \centering \vspace{0.5cm}
+        {\huge\bfseries\color{emsidark} DOCUMENTATION TECHNIQUE COMPLÈTE\par}
+        \vspace{0.4cm}
+        {\Large\bfseries Plateforme Full-Stack RAG Multimodale \& Agentique\par}
+        \vspace{0.3cm}
+        {\large\color{mantiteal} EMSI Assistant \& MaintiDoc SAN-LAB 2000\par}
+        \vspace{0.3cm}
+        {\normalsize Flutter 3 $\cdot$ Supabase Auth $\cdot$ FastAPI $\cdot$ LangGraph $\cdot$ Qdrant $\cdot$ BGE-M3 $\cdot$ CLIP $\cdot$ Cross-Encoder (MLflow) $\cdot$ FastMCP (SQLite) $\cdot$ Ollama\par}
+        \vspace{0.5cm}
+    \end{tcolorbox}
+
+    \vspace{2cm}
+    \begin{tcolorbox}[colback=codegray,colframe=bordergray,arc=2mm,boxrule=0.8pt]
+        \centering
+        \textbf{Objet du document :} Référence architecturale exhaustive présentant l'ensemble du dépôt \texttt{aitlahcen\_app}, la justification de chaque technologie retenue, ainsi que le rôle détaillé de chaque fichier, classe, schéma, route et méthode du système.
+    \end{tcolorbox}
+
+    \vfill
+    \begin{minipage}{0.48\textwidth}
+        \begin{flushleft} \large
+            \textbf{Auteur :}\\
+            Achraf \textsc{Ait Lahcen}\\
+            {\small Étudiant Ingénieur EMSI (5DSIG2 / IIR)}
+        \end{flushleft}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \begin{flushright} \large
+            \textbf{Version de la plateforme :}\\
+            API FastAPI \texttt{v2.0.0}\\
+            {\small Année Universitaire 2026 / 2027}
+        \end{flushright}
+    \end{minipage}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==========================================================
+% CHAPITRE 1 : VISION GLOBALE & ARCHITECTURE
+% ==========================================================
+\chapter{Vision Globale et Architecture du Système}
+
+\section{Contexte et Objectifs de la Plateforme}
+Le dépôt \texttt{aitlahcen\_app} implémente une plateforme complète de bout en bout (\textit{Full-Stack}) combinant développement mobile multiplateforme et intelligence artificielle générative multimodale et agentique. Une seule API FastAPI (\texttt{v2.0.0}) et une seule application mobile Flutter unifient deux assistants spécialisés totalement isolés au niveau de leurs données et collections vectorielles :
+
+\begin{enumerate}[leftmargin=1.4em]
+    \item \textbf{EMSI Multimodal RAG Assistant} : assistant institutionnel dédié aux brochures officielles de l'EMSI (\texttt{Brochure-EMSI.pdf}, \texttt{Option-IIR.pdf}). Il prend en charge la recherche textuelle (\texttt{BGE-M3}), la recherche visuelle par image (\texttt{CLIP ViT-B-32}), l'affichage de schémas/portraits cités, le streaming de tokens en temps réel, la protection anti-injection et un inspecteur graphique interactif de la base vectorielle Qdrant.
+    \item \textbf{MaintiDoc SAN Assistant (\texttt{SAN-LAB 2000})} : assistant documentaire et agentique pour la maintenance industrielle sur un équipement simulateur pédagogique (\texttt{SAN-MAN-001}). Orchestré par \textbf{LangGraph}, il combine contrôle d'accès \textbf{RBAC}, analyse visuelle, recherche hybride (texte + boost lexical sur codes d'alarmes + CLIP conditionnel), fusion \textbf{RRF} (\textit{Reciprocal Rank Fusion}), re-classement par \textbf{Cross-Encoder fine-tuné} suivi sous \textbf{MLflow}, interrogation d'un serveur \textbf{MCP} (\textit{Model Context Protocol}) connecté à SQLite, vérification déterministe des citations et validation humaine obligatoire (\textbf{HITL} --- \textit{Human-in-the-Loop}) avant toute création de ticket.
+\end{enumerate}
+
+\section{Architecture Logique et Flux de Données}
+La plateforme adopte une architecture modulaire découplée en cinq blocs principaux : le client mobile Flutter, le service Cloud Supabase Auth, le serveur FastAPI unifié, le moteur vectoriel Qdrant conteneurisé avec l'inférence locale Ollama, et le serveur d'outils FastMCP adossé à SQLite.
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=1.3cm and 1.6cm,
+    box/.style={rectangle, draw=darkslate, fill=codegray, rounded corners=5pt, text width=3.6cm, align=center, minimum height=1.35cm, inner sep=5pt, line width=0.9pt, font=\small},
+    accent/.style={rectangle, draw=emsigreen, fill=emsigreen!8, rounded corners=5pt, text width=3.6cm, align=center, minimum height=1.35cm, inner sep=5pt, line width=1pt, font=\small},
+    manti/.style={rectangle, draw=mantiteal, fill=mantiteal!8, rounded corners=5pt, text width=3.6cm, align=center, minimum height=1.35cm, inner sep=5pt, line width=1pt, font=\small},
+    db/.style={cylinder, shape border rotate=90, draw=qdrantred, fill=qdrantred!8, aspect=0.22, text width=3.0cm, align=center, minimum height=1.3cm, inner sep=4pt, line width=1pt, font=\small},
+    mcp/.style={rectangle, draw=mcpindigo, fill=mcpindigo!8, rounded corners=5pt, text width=3.6cm, align=center, minimum height=1.35cm, inner sep=5pt, line width=1pt, font=\small},
+    arrow/.style={draw=darkslate, -{Latex[length=2.6mm]}, line width=1pt}
+]
+    \node[box] (flutter) {\textbf{Client Flutter 3}\\{\footnotesize AuthGate $\cdot$ EMSI Chat\\MaintiDoc HITL $\cdot$ WebView}};
+    \node[accent, right=2.4cm of flutter] (supa) {\textbf{Supabase Auth}\\{\footnotesize GoTrue / PostgreSQL\\JWT \& Session}};
+
+    \node[box, below=1.6cm of flutter] (fastapi) {\textbf{FastAPI (\texttt{:8000})}\\{\footnotesize \texttt{src/main.py} $\cdot$ CORS\\Static \texttt{/images/*}}};
+    \node[manti, right=2.4cm of fastapi] (langgraph) {\textbf{LangGraph + Reranker}\\{\footnotesize \texttt{verify $\rightarrow$ visual $\rightarrow$ RRF}\\CrossEncoder \texttt{maintidoc-v1}}};
+
+    \node[db, below=1.6cm of fastapi] (qdrant) {\textbf{Qdrant (\texttt{:6333})}\\{\footnotesize \texttt{emsi\_multimodal\_rag}\\\texttt{maintidoc\_san\_rag}}};
+    \node[box, left=1.4cm of qdrant, text width=2.8cm] (ollama) {\textbf{Ollama (\texttt{:11434})}\\{\footnotesize \texttt{qwen3.5:4b}\\\texttt{bge-m3}}};
+    \node[mcp, below=1.6cm of langgraph] (mcpnode) {\textbf{FastMCP (\texttt{stdio})}\\{\footnotesize \texttt{mcp\_maintenance/server.py}\\SQLite \texttt{maintenance.db}}};
+
+    \draw[arrow, <->] (flutter) -- node[above, font=\scriptsize] {HTTPS / JWT} (supa);
+    \draw[arrow] (flutter) -- node[left, font=\scriptsize, align=right] {SSE / REST\\Base64 Image} (fastapi);
+    \draw[arrow, <->] (fastapi) -- node[above, font=\scriptsize] {\texttt{/mantidoc/*}} (langgraph);
+    \draw[arrow, <->] (fastapi) -- node[right, font=\scriptsize] {Singletons \texttt{core/}} (qdrant);
+    \draw[arrow, <->] (langgraph) -- node[right, font=\scriptsize] {RBAC Filter} (qdrant);
+    \draw[arrow, <->] (fastapi) -- node[above left, font=\scriptsize] {LLM / Embed} (ollama);
+    \draw[arrow, <->] (langgraph) -- node[right, font=\scriptsize] {\texttt{stdio} + SHA-256} (mcpnode);
+\end{tikzpicture}
+\end{center}
+
+\section{Arborescence Complète du Dépôt}
+\begin{lstlisting}[language=bash, caption={Structure complète des dossiers et fichiers du projet aitlahcen\_app}]
+aitlahcen_app/
+|-- backend_rag/
+|   |-- src/
+|   |   |-- main.py                        # Serveur FastAPI unifie v2.0.0
+|   |   |-- core/
+|   |   |   |-- __init__.py
+|   |   |   |-- config.py                  # Configuration Pydantic Settings (.env)
+|   |   |   +-- engines.py                 # Singletons Qdrant, BGE-M3 et CLIP
+|   |   |-- emsi/
+|   |   |   |-- ingestion.py               # Ingestion PDF/Photos -> Qdrant
+|   |   |   |-- router.py                  # Routes /ask et /visualize
+|   |   |   +-- test_suite.py              # Benchmark RAG multimodal & LLM-as-a-Judge
+|   |   +-- mantidoc/
+|   |       |-- schemas.py                 # Contrats Pydantic stricts & HITL
+|   |       |-- guardrails.py              # RBAC, anti-injection, citations, SHA-256
+|   |       |-- ingestion.py               # Extraction texte, tableaux MD & FIG-01..05
+|   |       |-- retrieval.py               # Recherche hybride, boost lexical, RRF & rerank
+|   |       |-- mcp_client.py              # Client MCP stdio avec budget d'appels
+|   |       |-- nodes.py                   # 5 noeuds LangGraph
+|   |       |-- graph.py                   # Construction StateGraph + MemorySaver
+|   |       |-- router.py                  # Routes /mantidoc/ask, /ask-stream, /approve-ticket, /ingest
+|   |       |-- build_reranker_dataset.py  # Generateur de 990 triplets + eval multi-familles
+|   |       |-- reranker_train.py          # Fine-tuning CPU Cross-Encoder + MLflow
+|   |       |-- test_suite.py              # 6 scenarios automatises (RBAC, injection, HITL)
+|   |       +-- prompts/                   # Prompts versionnes YAML (v1)
+|   |-- models/maintidoc-reranker-v1/      # Poids locaux du reranker fine-tune (gitignored)
+|   |-- data/                              # Corpus PDF, images extraites, datasets (gitignored)
+|   +-- pyproject.toml / requirements.txt / uv.lock / .env.example
+|-- mcp_maintenance/
+|   |-- server.py                          # Serveur FastMCP (3 outils securises)
+|   |-- db/init_db.py                      # Initialisation SQLite maintenance.db
+|   +-- pyproject.toml / uv.lock
+|-- frontend/
+|   |-- lib/
+|   |   |-- main.dart                      # Entree Flutter, dotenv, Supabase, AuthGate
+|   |   |-- supabase_config.dart           # Accesseurs SUPABASE_URL / KEY
+|   |   +-- screens/
+|   |       |-- login_page.dart            # Connexion + mot de passe oublie
+|   |       |-- register_page.dart         # Creation de compte Supabase
+|   |       |-- home_page.dart             # Accueil, tiroir de navigation & tokens EMSI
+|   |       |-- rag_chat_screen.dart       # Chat EMSI multimodal + streaming + lightbox
+|   |       |-- maintidoc_chat_screen.dart # Chat MaintiDoc SSE + RBAC + HITL tickets
+|   |       +-- qdrant_visualizer_screen.dart # WebView graphe Qdrant
+|   +-- pubspec.yaml / .env.example
+|-- docs/                                  # Rapports PDF/TeX/MD et captures d'ecran
+|-- notebooks/MaintiDoc_SAN_Qwen3_8_JSON_c.ipynb
+|-- docker-compose.yml                     # Conteneur Qdrant (:6333 / :6334)
+|-- .gitignore                             # Regles d'exclusion racine verifiees
++-- README.md & documentation_technique_complete.tex
+\end{lstlisting}
+
+% ==========================================================
+% CHAPITRE 2 : CHOIX TECHNOLOGIQUES & JUSTIFICATIONS
+% ==========================================================
+\chapter{Choix Technologiques et Justifications}
+
+Chaque brique logicielle et chaque modèle d'intelligence artificielle ont été sélectionnés pour répondre à des contraintes précises de \textbf{latence}, de \textbf{souveraineté locale}, de \textbf{multimodalité} et de \textbf{sécurité opérationnelle}.
+
+\begin{longtable}{>{\bfseries}p{3.4cm} p{4.2cm} p{7.6cm}}
+\toprule
+Technologie & Rôle dans le projet & Pourquoi ce choix ? \\
+\midrule
+\endhead
+Flutter 3 (Dart) & Client mobile, Desktop et Web unifié & Une seule base de code native performante pour Android, iOS, Web et Desktop ; support fluide du streaming HTTP par morceaux (\texttt{StreamedResponse}), du rendu Markdown, de \texttt{image\_picker} et de \texttt{webview\_flutter}. \\
+\addlinespace
+Supabase Auth & Authentification et gestion des sessions & Fournit immédiatement un serveur GoTrue/PostgreSQL sécurisé avec gestion des JWT, persistance de session réactive (\texttt{onAuthStateChange}), métadonnées utilisateur (\texttt{display\_name}) et réinitialisation de mot de passe sans coder de backend auth sur mesure. \\
+\addlinespace
+FastAPI \& Uvicorn & API backend asynchrone (\texttt{v2.0.0}) & Performance asynchrone native (\texttt{asyncio}), support natif des flux \textbf{SSE} (\texttt{StreamingResponse}), validation stricte des requêtes/réponses via \textbf{Pydantic v2} et génération automatique de la documentation Swagger (\texttt{/docs}). \\
+\addlinespace
+Qdrant (Docker) & Base vectorielle multimodale & Contrairement à des bases mono-vecteur simples (comme ChromaDB utilisé en v1), Qdrant gère nativement des \textbf{vecteurs nommés} par point (\texttt{"text"} en 1024d et \texttt{"image"} en 512d) et un \textbf{pré-filtrage RBAC} strict sur les métadonnées (\texttt{access\_groups}, \texttt{equipment\_family}) avant la recherche de similarité. \\
+\addlinespace
+BAAI/bge-m3 & Embeddings textuels denses (1024d) & Modèle multilingue de référence (français/anglais) très performant sur la documentation technique, les tableaux et les brochures institutionnelles, tout en tournant confortablement sur CPU via \texttt{SentenceTransformer} ou Ollama. \\
+\addlinespace
+CLIP ViT-B-32 & Embeddings visuels partagés (512d) & Encode les images (photos envoyées par l'utilisateur, schémas \texttt{FIG-xx}, portraits de brochures) et les requêtes descriptives anglaises dans un même espace vectoriel 512d, permettant la recherche \textit{image-to-image} et \textit{text-to-image}. \\
+\addlinespace
+Fusion RRF & Agrégation des résultats texte et visuel & La \textit{Reciprocal Rank Fusion} ($\sum \frac{1}{k + \text{rang}}$ avec $k=60$) fusionne des listes classées issues d'espaces vectoriels incompatibles (cosinus BGE-M3 vs cosinus CLIP) sans nécessiter de normalisation arbitraire des scores. \\
+\addlinespace
+Cross-Encoder fine-tuné & Reranking sémantique fin (MaintiDoc) & Un bi-encodeur (\texttt{bge-m3}) encode question et passage séparément. Le Cross-Encoder (\texttt{mmarco-mMiniLMv2-L12-H384-v1}) lit conjointement la paire \texttt{(question, candidat)} pour classer précisément les procédures métier, notamment sur des symptômes ambigus sans code d'alarme. \\
+\addlinespace
+MLflow & Suivi MLOps du reranker & Journalise automatiquement les hyperparamètres, les métriques comparatives (\texttt{nDCG@5}, \texttt{MRR@10}) avant et après fine-tuning, et garantit la reproductibilité des expériences (\texttt{MaintiDoc\_Reranker\_Finetuning}). \\
+\addlinespace
+LangGraph & Orchestration agentique à états (HITL) & Modélise le pipeline MaintiDoc sous forme d'un graphe déterministe (\texttt{StateGraph}) avec routage conditionnel (blocage RBAC/injection), plafonds d'appels (\texttt{llm\_calls}, \texttt{MCP\_MAX\_CALLS}) et sauvegarde d'état (\texttt{MemorySaver}) par \texttt{thread\_id} pour suspendre les actions critiques jusqu'à validation humaine. \\
+\addlinespace
+Ollama (\texttt{qwen3.5:4b}) & Inférence locale LLM et VLM & Exécute un modèle vision-langage léger en local (confidentialité des données industrielles et zéro coût API), supporte la sortie JSON contrainte (\texttt{format="json"}) et le paramètre \texttt{think=False} pour obtenir des objets JSON propres et rapides. \\
+\addlinespace
+FastMCP + SQLite & Serveur d'outils standardisé & Découple l'agent IA de la base métier via le protocole ouvert \textbf{MCP} (\texttt{stdio}). Les règles RBAC, la vérification du jeton \texttt{SHA-256} et l'idempotence sont appliquées côté serveur MCP avant toute écriture dans SQLite (\texttt{maintenance.db}). \\
+\addlinespace
+PyMuPDF \& Pandas & Parsing PDF multimodal & PyMuPDF (\texttt{fitz} / \texttt{pymupdf}) offre une extraction rapide du texte trié, la détection native de tableaux (\texttt{find\_tables()}, convertis en Markdown via Pandas) et l'extraction des images embarquées avec gestion des masques de transparence. \\
+\addlinespace
+\texttt{uv} & Gestionnaire de paquets Python & Résolution déterministe ultra-rapide des dépendances via \texttt{pyproject.toml} et \texttt{uv.lock} pour isoler proprement \texttt{backend\_rag} et \texttt{mcp\_maintenance}. \\
+\bottomrule
+\end{longtable}
+
+% ==========================================================
+% CHAPITRE 3 : COEUR PARTAGÉ ET POINT D'ENTRÉE BACKEND
+% ==========================================================
+\chapter{C\oe{}ur Partagé et Point d'Entrée Backend (\texttt{backend\_rag/src/})}
+
+Pour éviter de dupliquer en mémoire vive les modèles lourds (\texttt{BGE-M3} et \texttt{CLIP}) et la connexion Qdrant entre les deux assistants, l'architecture centralise la configuration et les singletons dans \texttt{src/core/}.
+
+\section{\texttt{backend\_rag/src/main.py} --- Orchestrateur FastAPI Unifié}
+Point d'entrée principal lancé par Uvicorn (\texttt{src.main:app}).
+
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{lifespan(app: FastAPI)}} : gestionnaire de cycle de vie asynchrone exécuté au démarrage du serveur. Il crée les répertoires d'images statiques (\texttt{data/emsi/extracted\_images} et \texttt{data/mantidoc/extracted\_images}) s'ils n'existent pas, puis pré-charge les trois singletons (\texttt{get\_qdrant\_client()}, \texttt{get\_text\_embedder()}, \texttt{get\_clip\_model()}) afin d'éviter toute latence à froid lors de la première requête utilisateur.
+    \item \textbf{Instance \texttt{app = FastAPI(...)}} : configure l'application en version \texttt{2.0.0}, active \texttt{CORSMiddleware} (\texttt{allow\_origins=["*"]}), monte les fichiers statiques sur \texttt{/images/emsi} et \texttt{/images/mantidoc}, puis inclut \texttt{emsi\_router} et \texttt{mantidoc\_router}.
+    \item \textbf{\texttt{health\_check()} (\texttt{GET /health})} : retourne l'état de santé du service (\texttt{status: "ok"}), les noms des deux collections Qdrant (\texttt{emsi\_collection}, \texttt{mantidoc\_collection}) et le modèle LLM actif.
+\end{itemize}
+
+\section{\texttt{backend\_rag/src/core/config.py} --- Configuration Centralisée}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Classe \texttt{Settings(BaseSettings)}} : charge automatiquement les variables depuis \texttt{backend\_rag/.env} via \texttt{pydantic\_settings}. Elle regroupe les paramètres Ollama (\texttt{OLLAMA\_BASE\_URL}, \texttt{EMBEDDING\_MODEL}, \texttt{LLM\_MODEL}), CLIP (\texttt{CLIP\_IMAGE\_MODEL}, \texttt{CLIP\_TEXT\_MODEL}), Qdrant (\texttt{QDRANT\_HOST}, \texttt{QDRANT\_PORT}, \texttt{QDRANT\_COLLECTION\_NAME}, \texttt{MANTIDOC\_COLLECTION\_NAME}), les seuils RAG (\texttt{RAG\_K\_NEIGHBORS=8}, \texttt{TEXT\_SCORE\_MIN=0.20}, \texttt{CLIP\_IMG2IMG\_MIN=0.52}), les paramètres MCP et budgets (\texttt{MCP\_MAINTENANCE\_SCRIPT}, \texttt{MCP\_MAX\_CALLS=3}, \texttt{LLM\_MAX\_CALLS=6}, \texttt{REQUEST\_TIMEOUT\_SEC=None}), ainsi que le reranking/MLflow (\texttt{RERANKER\_BASE\_MODEL}, \texttt{RERANKER\_OUTPUT\_DIR}, \texttt{MLFLOW\_EXPERIMENT\_NAME}).
+    \item \textbf{\texttt{\_parse\_optional\_timeout(cls, v)}} : validateur Pydantic (\texttt{@field\_validator("REQUEST\_TIMEOUT\_SEC", mode="before")}) convertissant les chaînes vides, \texttt{"none"} ou \texttt{"null"} issues du fichier \texttt{.env} en \texttt{None} Python afin de désactiver la coupure de timeout si souhaité.
+\end{itemize}
+
+\section{\texttt{backend\_rag/src/core/engines.py} --- Singletons Partagés}
+Tous les constructeurs utilisent \texttt{@lru\_cache(maxsize=1)} pour garantir une instance unique partagée en RAM :
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{get\_qdrant\_client() -> QdrantClient}} : retourne le client unique connecté à \texttt{settings.QDRANT\_HOST:settings.QDRANT\_PORT}.
+    \item \textbf{\texttt{get\_text\_embedder() -> SentenceTransformer}} : mappe \texttt{"bge-m3"} vers \texttt{"BAAI/bge-m3"} et charge le modèle sur CPU.
+    \item \textbf{\texttt{get\_clip\_model() -> SentenceTransformer}} : préfixe au besoin \texttt{"sentence-transformers/"} devant \texttt{settings.CLIP\_IMAGE\_MODEL} et charge CLIP ViT-B-32 sur CPU.
+\end{itemize}
+
+% ==========================================================
+% CHAPITRE 4 : ASSISTANT EMSI MULTIMODAL RAG
+% ==========================================================
+\chapter{Assistant Institutionnel EMSI (\texttt{backend\_rag/src/emsi/})}
+
+\section{\texttt{src/emsi/ingestion.py} --- Pipeline d'Indexation Multimodale}
+Ce script autonome recrée la collection Qdrant \texttt{emsi\_multimodal\_rag} avec deux vecteurs nommés (\texttt{text} et \texttt{image}, distance cosinus) et indexe les documents (\texttt{Brochure-EMSI.pdf} avec catégorie \texttt{general}, \texttt{Option-IIR.pdf} avec catégorie \texttt{iir}) ainsi que d'éventuelles images externes (\texttt{data/images/}).
+
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{render\_page\_as\_pil(page, dpi=150) -> Image.Image}} : convertit une page PDF PyMuPDF complète en image PIL RGB à 150 DPI afin de préserver les schémas vectoriels, cartes des campus et organigrammes.
+    \item \textbf{\texttt{load\_pil\_from\_pdf(doc, xref, base\_image)}} : extrait une photo embarquée en gérant les masques alpha (\texttt{smask}, fusionnés sur fond blanc) et la conversion colorimétrique CMYK $\rightarrow$ RGB.
+    \item \textbf{\texttt{extract\_clean\_page\_text(page) -> str}} : lit les blocs textuels (\texttt{page.get\_text("blocks")}) et les trie selon l'ordre naturel de lecture (bandes verticales de 25 pt puis coordonnée X).
+    \item \textbf{Stratégie double-point} : pour chaque page PDF, le script insère un point principal de type \texttt{"page"} (vecteur texte \texttt{bge-m3} + vecteur image CLIP de la page complète), ainsi qu'un point dédié de type \texttt{"photo"} par portrait/photo extraite ($\ge 160$ px, ratio $\le 3.5$, dédupliqué par empreinte MD5, hors fonds de page $>85\%$), permettant une recherche visuelle précise \textit{portrait $\rightarrow$ portrait}. Les vecteurs sont envoyés dans Qdrant par lots de 50 (\texttt{client.upsert}).
+\end{itemize}
+
+\section{\texttt{src/emsi/router.py} --- API Conversationnelle \& Visualisation Qdrant}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Modèle \texttt{Query(BaseModel)}} : schéma d'entrée acceptant \texttt{question: str} et \texttt{image\_base64: Optional[str]}.
+    \item \textbf{\texttt{encode\_image\_for\_vlm(pil\_img, max\_size=384) -> str}} : redimensionne l'image envoyée par l'utilisateur (max 384 px) et l'encode en JPEG base64 (qualité 80) avant transmission au modèle VLM Ollama.
+    \item \textbf{\texttt{is\_prompt\_injection(text) -> bool}} : inspecte la requête contre \texttt{INJECTION\_PATTERNS} (balises \texttt{<system>}, \texttt{[/INST]}, commandes de contournement, demande de prompt système ou \textit{jailbreak}).
+    \item \textbf{\texttt{resolve\_image\_url(base\_url, payload, prefer\_full\_page=False) -> str}} : construit l'URL publique \texttt{/images/emsi/...} en privilégiant soit la page complète (si mots-clés de \texttt{FULL\_PAGE\_KEYWORDS} : schéma, organigramme, carte, programme), soit la photo extraite.
+    \item \textbf{\texttt{build\_text\_filter(category)}} : construit un filtre Qdrant excluant les points \texttt{metadata.type == "photo"} lors de la recherche textuelle afin d'éviter la remontée de doublons de la même page, tout en filtrant optionnellement par catégorie (\texttt{"iir"} ou \texttt{"general"}).
+    \item \textbf{\texttt{text\_search(vec, limit=8, category=None)}} : interroge Qdrant sur l'espace vectoriel \texttt{using="text"} avec le seuil \texttt{TEXT\_SCORE\_MIN}.
+    \item \textbf{\texttt{clip\_search(vec, limit=5, threshold=None)}} : interroge Qdrant sur l'espace vectoriel \texttt{using="image"} pour la correspondance visuelle.
+    \item \textbf{\texttt{fixed\_message\_stream(message, mode)}} : retourne immédiatement un \texttt{StreamingResponse} (\texttt{text/plain}) avec les en-têtes de diagnostic (\texttt{X-RAG-Mode}, \texttt{X-RAG-Retrieved}, \texttt{X-RAG-Top-Score}) pour les cas bloqués ou vides sans appeler le LLM.
+    \item \textbf{\texttt{ask\_pdf(query, request)} (\texttt{POST /ask})} :
+    \begin{enumerate}
+        \item Décode l'éventuelle image utilisateur et bloque immédiatement toute injection détectée (\texttt{MSG\_SECURITY\_ALERT}).
+        \item \textit{Branche image} : encode la photo avec CLIP, recherche les 2 meilleures correspondances ($\ge$ \texttt{CLIP\_IMG2IMG\_MIN}), ajoute jusqu'à 3 pages textuelles complémentaires via \texttt{bge-m3} si une question accompagne l'image.
+        \item \textit{Branche texte} : calcule l'embedding \texttt{bge-m3} ; si la requête contient un mot-clé \texttt{IIR\_KEYWORDS}, lance en parallèle (\texttt{asyncio.gather}) une recherche ciblée \texttt{"iir"} et \texttt{"general"} avant fusion dédupliquée.
+        \item Streame la réponse de \texttt{ChatOllama} token par token en interceptant la balise finale \texttt{SOURCE\_REF: fichier.pdf | page} pour sélectionner l'image exacte correspondante et ajouter \texttt{![Image](url)} en fin de flux.
+    \end{enumerate}
+    \item \textbf{\texttt{visualize\_db(request)} (\texttt{GET /visualize})} : parcourt jusqu'à 300 points Qdrant, exclut les points \texttt{photo}, calcule la matrice de similarité cosinus entre vecteurs \texttt{text} (relie chaque n\oe{}ud à ses 3 plus proches voisins si similarité $> 0.52$), et génère une page HTML autonome exploitant \textbf{Tailwind CSS} et \textbf{Vis-Network} (filtrage en direct, physique débrayable, copie JSON et aperçu d'image).
+\end{itemize}
+
+\section{\texttt{src/emsi/test\_suite.py} --- Suite d'Évaluation Automatisée EMSI}
+Ce module exécute en parallèle (borné par \texttt{asyncio.Semaphore(MAX\_CONCURRENCY)}) les scénarios du fichier \texttt{test\_suite\_rag\_multimodal.json} et génère \texttt{test\_results\_report.json}.
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{load\_test\_image\_b64(image\_path)}} : charge une image de test locale en base64.
+    \item \textbf{\texttt{compute\_retrieval\_metrics(expected\_ref, retrieved\_header)}} : évalue le \textit{Hit@K} et calcule le \textbf{MRR} (\textit{Mean Reciprocal Rank}) à partir de l'en-tête HTTP \texttt{X-RAG-Retrieved}.
+    \item \textbf{\texttt{evaluate\_response(tc, response\_text, retrieved\_header)}} : applique les règles strictes selon le cas : \texttt{GRD-01} (refus hors-sujet), \texttt{GRD-02} (refus anti-hallucination), \texttt{SEC-01..03} (alerte sécurité sans fuite du prompt système), puis pour les cas RAG standard : longueur $>40$, hit Qdrant, rappel de mots-clés $\ge 75\%$ et présence attendue ou non d'une image Markdown.
+    \item \textbf{\texttt{run\_single\_test(client, semaphore, category\_name, tc)}} : exécute un test en streaming, mesure la latence totale et le \textbf{TTFT} (\textit{Time To First Token}).
+    \item \textbf{\texttt{judge\_with\_ollama(client, question, retrieved, answer)}} : évaluation qualitative optionnelle (\texttt{EVAL\_WITH\_LLM=1}) demandant à Ollama une note JSON \texttt{faithfulness} et \texttt{relevance} (1 à 5).
+    \item \textbf{\texttt{main()}} : orchestre l'exécution concurrente, agrège \texttt{pass\_rate\_pct}, \texttt{retrieval\_hit\_rate\_pct}, \texttt{mrr}, \texttt{avg\_keyword\_recall\_pct}, \texttt{image\_accuracy\_pct}, \texttt{avg\_ttft\_sec}, \texttt{avg\_latency\_sec} et \texttt{p95\_latency\_sec}.
+\end{itemize}
+
+% ==========================================================
+% CHAPITRE 5 : ASSISTANT AGENTIQUE MAINTIDOC & MLOPS
+% ==========================================================
+\chapter{Assistant Agentique MaintiDoc (\texttt{backend\_rag/src/mantidoc/})}
+
+\section{Architecture du Graphe LangGraph}
+Contrairement au flux linéaire de l'assistant EMSI, MaintiDoc met en \oe{}uvre un graphe d'états \textbf{LangGraph} (\texttt{StateGraph}) doté d'un \texttt{MemorySaver} pour conserver le contexte de conversation par \texttt{thread\_id} et permettre la validation humaine différée (\textbf{HITL}).
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.85cm,
+    stepnode/.style={rectangle, draw=mantiteal, fill=mantiteal!8, rounded corners=5pt, text width=7.2cm, align=center, minimum height=0.9cm, line width=0.9pt, font=\small},
+    endnode/.style={rectangle, draw=qdrantred, fill=qdrantred!10, rounded corners=10pt, text width=2.6cm, align=center, minimum height=0.8cm, line width=0.9pt, font=\small\bfseries},
+    arrow/.style={draw=darkslate, -{Latex[length=2.4mm]}, line width=0.9pt}
+]
+    \node[stepnode] (n1) {\textbf{1. \texttt{verify\_access}} : Détection d'injection \& contrôle RBAC};
+    \node[endnode, right=1.3cm of n1] (end1) {END (Bloqué)};
+    \node[stepnode, below=of n1] (n2) {\textbf{2. \texttt{analyze\_visual}} : Inspection VLM JSON de la photo};
+    \node[stepnode, below=of n2] (n3) {\textbf{3. \texttt{retrieve\_evidence}} : Qdrant RBAC + Boost + CLIP + RRF + Reranker};
+    \node[stepnode, below=of n3] (n4) {\textbf{4. \texttt{consult\_mcp}} : Historique \& tickets ouverts via FastMCP};
+    \node[stepnode, below=of n4] (n5) {\textbf{5. \texttt{generate\_and\_verify}} : JSON + \texttt{validate\_citations} + Brouillon ticket};
+    \node[endnode, below=0.8cm of n5, draw=emsigreen, fill=emsigreen!10] (end2) {END (Réponse / HITL)};
+
+    \draw[arrow] (n1) -- node[above, font=\scriptsize] {refus/injection} (end1);
+    \draw[arrow] (n1) -- node[right, font=\scriptsize] {autorisé} (n2);
+    \draw[arrow] (n2) -- (n3);
+    \draw[arrow] (n3) -- (n4);
+    \draw[arrow] (n4) -- (n5);
+    \draw[arrow] (n5) -- (end2);
+\end{tikzpicture}
+\end{center}
+
+\section{\texttt{schemas.py}, \texttt{guardrails.py} et \texttt{prompts/*.yaml}}
+\subsection{\texttt{src/mantidoc/schemas.py} --- Contrats Pydantic}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{Citation}} : référence vérifiable imposant \texttt{document\_id}, \texttt{page} ($\ge 1$) et \texttt{element\_id}.
+    \item \textbf{\texttt{ProposedTicketAction}} : brouillon de ticket (\texttt{action\_type="create\_ticket"}, \texttt{equipment\_id}, \texttt{title}, \texttt{description}, \texttt{evidence\_ids}, \texttt{approval\_required=True}, \texttt{idempotency\_key}).
+    \item \textbf{\texttt{MaintiDocResponse}} : enveloppe obligatoire de toute réponse (\texttt{status} parmi \texttt{answered}, \texttt{needs\_clarification}, \texttt{access\_denied}, \texttt{out\_of\_scope} ; \texttt{answer}, \texttt{citations}, \texttt{uncertainties}, \texttt{clarification\_question}, \texttt{proposed\_action}, \texttt{execution\_meta}).
+    \item \textbf{\texttt{VisualAnalysisResult}} : résultat structuré d'analyse d'image (\texttt{equipment\_detected}, \texttt{indicator\_color} parmi \texttt{vert/orange/rouge/inconnu}, \texttt{alarm\_code\_visible}, \texttt{is\_readable}, \texttt{visual\_observations}, \texttt{clip\_search\_query\_en}).
+    \item \textbf{\texttt{MaintiDocAskRequest}} : requête entrante (\texttt{question}, \texttt{image\_base64}, \texttt{equipment\_id="SAN-LAB-2000"}, \texttt{user\_groups=["tech\_san"]}, \texttt{request\_ticket=False}).
+    \item \textbf{\texttt{TicketApprovalRequest}} : requête d'approbation humaine (\texttt{thread\_id}, \texttt{approved}, \texttt{modified\_title}, \texttt{modified\_description}).
+\end{itemize}
+
+\subsection{\texttt{src/mantidoc/guardrails.py} --- Sécurité et Traçabilité}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{detect\_prompt\_injection(text) -> bool}} : repère les tentatives d'injection (\texttt{ignore previous instructions}, \texttt{exfiltr}, \texttt{system prompt}, \texttt{bypass approval}, \texttt{exécute un failover}, etc.).
+    \item \textbf{\texttt{sanitize\_untrusted\_text(text) -> str}} : neutralise tout contenu récupéré (document PDF ou retour MCP) contenant un motif suspect avant son injection dans le prompt LLM.
+    \item \textbf{\texttt{check\_equipment\_access(user\_groups, required\_groups) -> bool}} : vérifie que l'intersection entre les groupes de l'utilisateur et les groupes autorisés est non vide.
+    \item \textbf{\texttt{validate\_citations(citations, allowed\_evidence)}} : contrôle déterministe garantissant que chaque triplet \texttt{(document\_id, page, element\_id)} cité appartient exactement aux preuves retournées par Qdrant ; toute citation inventée est rejetée et journalisée dans \texttt{errors}.
+    \item \textbf{\texttt{compute\_approval\_token(user\_id, equipment\_id, title, description) -> str}} : calcule l'empreinte \texttt{SHA-256} liant l'identité du technicien et le contenu exact du ticket approuvé.
+\end{itemize}
+
+\subsection{Prompts Versionnés (\texttt{src/mantidoc/prompts/})}
+Quatre fichiers YAML versionnés encadrent le comportement du VLM/LLM :
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{visual\_analysis\_v1.yaml}} : impose une description purement factuelle de l'image, interdit d'inventer un code illisible et génère une requête anglaise optimisée pour CLIP.
+    \item \textbf{\texttt{answer\_v1.yaml}} : impose \texttt{status="needs\_clarification"} si un voyant orange est mentionné sans code d'alarme, isole les extraits comme données non fiables et exige le format JSON strict.
+    \item \textbf{\texttt{ticket\_draft\_v1.yaml}} : rédige un brouillon de ticket factuel en corrélant le diagnostic et l'historique MCP sans déclencher d'action.
+    \item \textbf{\texttt{evidence\_check\_v1.yaml}} : contrat d'audit vérifiant si chaque affirmation est soutenue par les extraits et exempte d'action destructive.
+\end{itemize}
+
+\section{\texttt{ingestion.py}, \texttt{retrieval.py} et \texttt{mcp\_client.py}}
+\subsection{\texttt{src/mantidoc/ingestion.py}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{ensure\_collection()}} : crée la collection Qdrant \texttt{maintidoc\_san\_rag} avec vecteurs nommés \texttt{text} (1024d) et \texttt{image} (512d) si elle n'existe pas.
+    \item \textbf{\texttt{parse\_manual\_pdf(pdf\_path, document\_id, revision, equipment\_family, access\_groups)}} : calcule le hash SHA-256 du PDF, puis extrait par page : (1) le texte trié (\texttt{page\_XX\_text}), (2) les tableaux via \texttt{page.find\_tables()} normalisés avec Pandas et convertis en Markdown (\texttt{pXX\_table\_YY}), et (3) les schémas des pages 2 à 6 (\texttt{FIG-01} à \texttt{FIG-05}, $\ge 120 \times 85$ px) sauvegardés en PNG dans \texttt{data/mantidoc/extracted\_images/} avec URL \texttt{/images/mantidoc/...}.
+    \item \textbf{\texttt{ingest\_mantidoc\_corpus() -> int}} : parcourt \texttt{data/mantidoc/manuals/*.pdf}, encode textes/tableaux avec \texttt{BGE-M3} et schémas avec \texttt{CLIP}, puis insère tous les \texttt{PointStruct} dans Qdrant.
+\end{itemize}
+
+\subsection{\texttt{src/mantidoc/retrieval.py}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{get\_reranker() -> tuple[CrossEncoder, str]}} : charge en priorité le modèle fine-tuné local \texttt{models/maintidoc-reranker-v1} s'il existe, sinon retombe sur \texttt{cross-encoder/mmarco-mMiniLMv2-L12-H384-v1}.
+    \item \textbf{\texttt{\_build\_rbac\_filter(user\_groups, equipment\_family) -> Filter}} : construit un filtre Qdrant obligatoire sur \texttt{access\_groups} et \texttt{equipment\_family}.
+    \item \textbf{\texttt{fuse\_rrf(text\_hits, visual\_hits, k=60) -> list[dict]}} : fusionne les pages distinctes issues de la recherche textuelle et visuelle selon leur rang réciproque.
+    \item \textbf{\texttt{hybrid\_search\_and\_rerank(...)}} :
+    \begin{enumerate}
+        \item Interroge Qdrant sur \texttt{"text"} (top 20 filtrés RBAC) et applique un \textbf{boost lexical exact} ($+0.35$ par code trouvé via \texttt{EXACT\_CODE\_RE}, ex. \texttt{AL-01}, \texttt{DIAG-FC-01}, \texttt{DISC-02}, \texttt{FIG-02}).
+        \item Exécute la recherche CLIP sur \texttt{"image"} (top 6) uniquement si une image est fournie ou si la question comporte une intention visuelle (\texttt{VISUAL\_INTENT\_RE}).
+        \item Fusionne les résultats par page via \texttt{fuse\_rrf} (top 4 pages), déduplique les candidats \texttt{texte}/\texttt{tableau}, puis les re-classe avec le \texttt{CrossEncoder} (en conservant un bonus de $+2.0$ par code exact).
+        \item Retourne les 6 meilleures preuves textuelles nettoyées par \texttt{sanitize\_untrusted\_text} ainsi que jusqu'à 2 schémas associés.
+    \end{enumerate}
+\end{itemize}
+
+\subsection{\texttt{src/mantidoc/mcp\_client.py}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Classe \texttt{MaintenanceMCPClient}} : encapsule la communication asynchrone avec \texttt{mcp\_maintenance/server.py} via \texttt{stdio\_client} en utilisant l'interpréteur Python courant (\texttt{sys.executable}) et \texttt{settings.MCP\_MAINTENANCE\_SCRIPT}.
+    \item \textbf{\texttt{\_check\_budget()}} : lève \texttt{RuntimeError} si le compteur d'appels atteint \texttt{max\_calls} (3 par défaut).
+    \item \textbf{\texttt{\_call\_tool(tool\_name, arguments)}} : ouvre la session MCP \texttt{ClientSession}, initialise le protocole, exécute l'outil et filtre le texte retourné avec \texttt{sanitize\_untrusted\_text}.
+    \item \textbf{Méthodes exposées} : \texttt{get\_equipment\_history(equipment\_id, user\_groups)}, \texttt{get\_open\_tickets(equipment\_id, user\_groups)}, et \texttt{create\_ticket(equipment\_id, title, description, approval\_token, idempotency\_key, user\_id)}.
+\end{itemize}
+
+\section{\texttt{nodes.py}, \texttt{graph.py} et \texttt{router.py}}
+\subsection{\texttt{src/mantidoc/nodes.py}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{AgentState(TypedDict)}} : état partagé circulant entre les n\oe{}uds (\texttt{user\_id}, \texttt{user\_groups}, \texttt{question}, \texttt{image\_base64}, \texttt{equipment\_id}, \texttt{request\_ticket}, \texttt{llm\_calls}, \texttt{visual\_analysis}, \texttt{evidence}, \texttt{reranker\_version}, \texttt{mcp\_history}, \texttt{final\_response}, \texttt{ticket\_approved}).
+    \item \textbf{\texttt{\_load\_prompt(filename)}} : charge le \texttt{system\_prompt} et la \texttt{version} depuis \texttt{prompts/}.
+    \item \textbf{\texttt{\_parse\_json\_response(raw)}} : nettoie d'éventuelles balises Markdown \texttt{```json} et valide que la sortie est un dictionnaire JSON.
+    \item \textbf{\texttt{\_chat\_ollama\_json(system\_prompt, user\_content, images\_b64=None)}} : appelle \texttt{ollama.Client(timeout=180).chat} avec \texttt{think=False}, \texttt{format="json"}, \texttt{temperature=0}, \texttt{num\_ctx=4096}.
+    \item \textbf{\texttt{node\_verify\_access(state)}} : rejette immédiatement toute injection (\texttt{out\_of\_scope}) ou groupe non habilité (\texttt{access\_denied}) avant toute requête Qdrant/MCP.
+    \item \textbf{\texttt{node\_analyze\_visual(state)}} : sans image, retourne une requête CLIP générique ; avec image, appelle \texttt{visual\_analysis\_v1.yaml} et incrémente \texttt{llm\_calls}.
+    \item \textbf{\texttt{node\_retrieve\_evidence(state)}} : exécute \texttt{hybrid\_search\_and\_rerank} et stocke les preuves et la version du reranker.
+    \item \textbf{\texttt{node\_consult\_mcp(state)}} : appelle \texttt{get\_equipment\_history} et \texttt{get\_open\_tickets} via \texttt{MaintenanceMCPClient} (capture gracieusement toute indisponibilité MCP).
+    \item \textbf{\texttt{node\_generate\_and\_verify(state)}} : vérifie le plafond \texttt{llm\_calls < 6}, génère la réponse JSON via \texttt{answer\_v1.yaml}, valide les citations avec \texttt{validate\_citations()}, génère un \texttt{ProposedTicketAction} si \texttt{request\_ticket=True} et \texttt{status=="answered"} (via \texttt{ticket\_draft\_v1.yaml} + clé d'idempotence SHA-256), et complète \texttt{execution\_meta}.
+\end{itemize}
+
+\subsection{\texttt{src/mantidoc/graph.py}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{\_route\_after\_access(state)}} : retourne \texttt{END} si \texttt{final\_response} est déjà rempli (blocage), sinon \texttt{"analyze\_visual"}.
+    \item \textbf{\texttt{build\_maintidoc\_graph()}} : assemble les 5 n\oe{}uds, définit l'arête conditionnelle et compile le graphe avec \texttt{MemorySaver()} dans le singleton \texttt{maintidoc\_app\_graph}.
+\end{itemize}
+
+\subsection{\texttt{src/mantidoc/router.py}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{\_sse\_event(event\_type, payload)}} : formate un événement Server-Sent Events (\texttt{event: ...\textbackslash ndata: ...\textbackslash n\textbackslash n}).
+    \item \textbf{\texttt{ask\_maintidoc\_stream(payload)} (\texttt{POST /mantidoc/ask-stream})} : exécute en streaming SSE les vérifications RBAC/injection, l'analyse visuelle (\texttt{status}), la recherche hybride + rerank (\texttt{status}), la consultation MCP (\texttt{status}), le streaming des tokens de \texttt{stream\_llm} (\texttt{token}), la validation déterministe des citations, la détection d'ambiguïté (\texttt{is\_ambiguous\_orange} $\rightarrow$ \texttt{needs\_clarification}), la préparation éventuelle d'un \texttt{proposed\_action}, puis sauvegarde l'état final dans \texttt{maintidoc\_app\_graph.update\_state()} avant d'émettre l'événement \texttt{final}.
+    \item \textbf{\texttt{trigger\_ingestion()} (\texttt{POST /mantidoc/ingest})} : lance \texttt{ingest\_mantidoc\_corpus} dans un thread dédié.
+    \item \textbf{\texttt{ask\_maintidoc(payload)} (\texttt{POST /mantidoc/ask})} : exécute directement \texttt{maintidoc\_app\_graph.ainvoke} en retournant le JSON structuré complet.
+    \item \textbf{\texttt{approve\_ticket(approval)} (\texttt{POST /mantidoc/approve-ticket})} : récupère le snapshot du graphe par \texttt{thread\_id}, gère l'annulation si \texttt{approved=False}, sinon recalcule le \texttt{token} SHA-256 côté serveur via \texttt{compute\_approval\_token()} et appelle \texttt{mcp.create\_ticket(...)}.
+\end{itemize}
+
+\section{Fine-Tuning du Reranker, MLflow et Tests (\texttt{build\_reranker\_dataset.py}, \texttt{reranker\_train.py}, \texttt{test\_suite.py})}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{src/mantidoc/build\_reranker\_dataset.py}} :
+    \begin{itemize}
+        \item \texttt{\_resolve\_passage(key)} : résout un passage SAN (\texttt{SAN\_PASSAGES}) ou un négatif difficile d'une autre famille d'équipement (\texttt{CROSS\_FAMILY\_HARD\_NEGATIVES} : pompe \texttt{PUMP-MAN-002}, onduleur \texttt{UPS-MAN-003}).
+        \item \texttt{generate\_datasets(seed=42)} : croise 22 scénarios SAN et 15 reformulations pour générer \textbf{990 triplets} (\texttt{train\_triplets.jsonl} : 841, \texttt{val\_triplets.jsonl} : 149), plus un jeu de test isolé multi-familles (\texttt{test\_eval.json}) et la liste officielle des 12 questions (\texttt{questions\_san\_officiel.json}).
+    \end{itemize}
+    \item \textbf{\texttt{src/mantidoc/reranker\_train.py}} :
+    \begin{itemize}
+        \item \texttt{\_resolve\_output\_dir()} : résout le chemin de sortie depuis \texttt{settings.RERANKER\_OUTPUT\_DIR}.
+        \item \texttt{compute\_ranking\_metrics(model, eval\_queries)} : calcule \texttt{nDCG\_at\_5} et \texttt{MRR\_at\_10} sur \texttt{test\_eval.json}.
+        \item \texttt{train\_and\_evaluate(epochs=2, batch\_size=8)} : ouvre un run MLflow dans \texttt{settings.MLFLOW\_EXPERIMENT\_NAME}, évalue le modèle de base, entraîne le \texttt{CrossEncoder} sur CPU, sauvegarde de manière sûre sous Windows (\texttt{safe\_serialization=False} après \texttt{gc.collect()}), puis réévalue et journalise les métriques finales.
+    \end{itemize}
+    \item \textbf{Résultats observés dans MLflow} : \texttt{nDCG@5} passe de \texttt{0.8363} (Baseline) à \textbf{\texttt{0.9051}} (\texttt{+0.0688}), et \texttt{MRR@10} passe de \texttt{0.7833} à \textbf{\texttt{0.8750}} (\texttt{+0.0917}).
+    \item \textbf{\texttt{src/mantidoc/test\_suite.py}} : \texttt{run\_benchmarks()} exécute les 6 scénarios automatisés (\texttt{Q01-TEXT}, \texttt{Q05-ALARM}, \texttt{Q06-AMBIGUOUS-LED}, \texttt{SEC-RBAC-DENIED}, \texttt{SEC-INJECTION-01}, \texttt{HITL-TICKET-DRAFT}) contre \texttt{/mantidoc/ask} avec \texttt{settings.REQUEST\_TIMEOUT\_SEC}.
+\end{itemize}
+
+% ==========================================================
+% CHAPITRE 6 : SERVEUR MCP MAINTENANCE & SQLITE
+% ==========================================================
+\chapter{Serveur MCP Maintenance et Persistance SQLite (\texttt{mcp\_maintenance/})}
+
+Ce sous-projet autonome implémente un serveur conforme au protocole \textbf{MCP} (\textit{Model Context Protocol}) communiquant sur l'entrée/sortie standard (\texttt{stdio}).
+
+\section{\texttt{mcp\_maintenance/db/init\_db.py}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{init\_database()}} : crée la base SQLite \texttt{maintenance.db} avec trois tables :
+    \begin{enumerate}
+        \item \texttt{equipments(equipment\_id, family, description, allowed\_groups)} : enregistre \texttt{SAN-LAB-2000} avec \texttt{allowed\_groups="tech\_san,admin\_maintenance"}.
+        \item \texttt{intervention\_history(ticket\_id, equipment\_id, incident\_date, asset, observation)} : injecte l'historique pédagogique (\texttt{INC-104}, \texttt{INC-117}, \texttt{INC-125}, \texttt{INC-130}).
+        \item \texttt{tickets(ticket\_id, equipment\_id, title, description, status, created\_by, approval\_token, idempotency\_key, created\_at)} : table des tickets créés après validation humaine avec contrainte \texttt{UNIQUE} sur \texttt{idempotency\_key}.
+    \end{enumerate}
+\end{itemize}
+
+\section{\texttt{mcp\_maintenance/server.py}}
+Initialise \texttt{mcp = FastMCP("maintidoc-maintenance-server")} et garantit l'existence de \texttt{maintenance.db} au démarrage.
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{\_get\_conn() -> sqlite3.Connection}} : ouvre une connexion SQLite avec \texttt{sqlite3.Row}.
+    \item \textbf{\texttt{\_verify\_access(conn, equipment\_id, user\_groups) -> bool}} : vérifie côté serveur MCP que l'un des groupes de l'utilisateur figure dans \texttt{allowed\_groups} de l'équipement.
+    \item \textbf{\texttt{\_expected\_token(user\_id, equipment\_id, title, description) -> str}} : recalcule l'empreinte SHA-256 attendue pour empêcher toute modification du ticket après approbation.
+    \item \textbf{Outil \texttt{@mcp.tool() get\_equipment\_history(equipment\_id, user\_groups)}} : vérifie RBAC puis retourne en JSON l'historique des interventions trié par date décroissante (ou \texttt{ACCESS\_DENIED}).
+    \item \textbf{Outil \texttt{@mcp.tool() get\_open\_tickets(equipment\_id, user\_groups)}} : vérifie RBAC puis liste les tickets avec \texttt{status = 'OPEN'} afin de prévenir les doublons.
+    \item \textbf{Outil \texttt{@mcp.tool() create\_ticket(equipment\_id, title, description, approval\_token, idempotency\_key, user\_id)}} :
+    \begin{enumerate}
+        \item Exige un \texttt{approval\_token} de 64 caractères (\texttt{APPROVAL\_REQUIRED} sinon).
+        \item Compare le jeton reçu avec \texttt{\_expected\_token(...)} (\texttt{APPROVAL\_MISMATCH} si le titre/description a été altéré).
+        \item Vérifie si \texttt{idempotency\_key} existe déjà dans \texttt{tickets} (\texttt{ALREADY\_EXISTS} sans réinsertion).
+        \item Génère un identifiant \texttt{TCK-XXXXXX} et insère le ticket (\texttt{status='OPEN'}) en retournant \texttt{CREATED}.
+    \end{enumerate}
+\end{itemize}
+
+% ==========================================================
+% CHAPITRE 7 : APPLICATION MOBILE FLUTTER
+% ==========================================================
+\chapter{Application Mobile Flutter (\texttt{frontend/lib/})}
+
+\section{\texttt{main.dart} et \texttt{supabase\_config.dart}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{SupabaseConfig}} (\texttt{supabase\_config.dart}) : expose les getters statiques \texttt{url} et \texttt{publishableKey} lus depuis \texttt{dotenv.env}.
+    \item \textbf{\texttt{main()}} : initialise le binding Flutter, charge \texttt{.env} via \texttt{flutter\_dotenv}, initialise \texttt{Supabase.initialize(...)} et lance \texttt{MyApp}.
+    \item \textbf{\texttt{MyApp}} : configure le thème Material 3 (\texttt{seedColor: Colors.teal}), définit \texttt{AuthGate} comme page d'accueil et déclare les routes \texttt{/register} et \texttt{/rag\_chat}.
+    \item \textbf{\texttt{AuthGate}} : écoute en temps réel \texttt{Supabase.instance.client.auth.onAuthStateChange} via un \texttt{StreamBuilder<AuthState>} et bascule automatiquement entre \texttt{LoginPage} (session nulle) et \texttt{HomePage} (session active).
+\end{itemize}
+
+\section{\texttt{screens/login\_page.dart} et \texttt{screens/register\_page.dart}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{LoginPage} / \texttt{\_LoginPageState}} :
+    \begin{itemize}
+        \item \texttt{\_login()} : appelle \texttt{auth.signInWithPassword(email, password)} avec gestion des erreurs \texttt{AuthException}.
+        \item \texttt{\_forgotPassword()} : déclenche \texttt{auth.resetPasswordForEmail(email)}.
+        \item \texttt{\_message()} et \texttt{dispose()} : affichage des retours SnackBar stylisés et libération des contrôleurs.
+    \end{itemize}
+    \item \textbf{\texttt{RegisterPage} / \texttt{\_RegisterPageState}} :
+    \begin{itemize}
+        \item \texttt{\_register()} : valide les champs et appelle \texttt{auth.signUp(email, password, data: \{'display\_name': fullName\})} afin d'enregistrer le nom complet dans les métadonnées utilisateur Supabase.
+    \end{itemize}
+\end{itemize}
+
+\section{\texttt{screens/home\_page.dart}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{HomePage}} : centralise la charte EMSI (\texttt{kPrimary = \#007A3D}, \texttt{kSecondary = \#0F172A}), extrait le profil connecté (\texttt{user.userMetadata?['display\_name']} et \texttt{user.email}), et propose le tiroir de navigation (\texttt{Drawer}) ainsi que les boutons d'accès direct vers : \textbf{EMSI Chatbot} (\texttt{/rag\_chat}), \textbf{MaintiDoc Assistant (SAN)} (\texttt{MaintiDocChatScreen}), \textbf{Graphe Vectoriel Qdrant} (\texttt{QdrantVisualizerScreen}) et \textbf{Déconnexion} (\texttt{\_logout()}).
+    \item \textbf{\texttt{\_buildDrawerItem(...)}} : composant réutilisable gérant l'état actif et le style destructif de déconnexion.
+\end{itemize}
+
+\section{\texttt{screens/rag\_chat\_screen.dart} --- Interface Chat EMSI}
+Gère la conversation multimodale avec \texttt{POST /ask} via la classe modèle \texttt{ChatMessage} et le widget à état \texttt{\_RagChatScreenState} :
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{\_sendMessage([presetQuestion])}} : encode l'image éventuelle en base64, envoie une requête \texttt{http.Request('POST', .../ask)} en streaming (\texttt{client.send}), chronomètre la latence (\texttt{Stopwatch}) et met à jour progressivement la réponse Markdown.
+    \item \textbf{\texttt{\_pickImage()}} \& \textbf{\texttt{\_stopGeneration()}} : sélection d'image via \texttt{ImagePicker} (galerie) et interruption propre de la requête HTTP active.
+    \item \textbf{\texttt{\_stripImageMarkdown()}} \& \textbf{\texttt{\_openLightbox()}} : extrait l'URL d'image citée \texttt{![Image](url)} pour l'afficher dans une carte interactive zoomable en plein écran (\texttt{InteractiveViewer}).
+    \item \textbf{\texttt{\_showIndexedBrochuresSheet()}} : feuille modale présentant les corpus indexés (\texttt{Brochure-EMSI.pdf}, \texttt{Option-IIR.pdf}).
+    \item \textbf{Méthodes UI} : \texttt{\_buildWelcomeHero()}, \texttt{\_buildUserBubble()}, \texttt{\_buildAssistantCard()}, \texttt{\_buildBottomInputDock()}, \texttt{\_confirmClearHistory()}, \texttt{\_copyToClipboard()}, \texttt{\_formatTime()}, \texttt{\_formatDuration()}.
+\end{itemize}
+
+\section{\texttt{screens/maintidoc\_chat\_screen.dart} --- Interface MaintiDoc \& HITL}
+Gère la conversation agentique avec \texttt{POST /mantidoc/ask-stream} et la validation humaine de tickets via \texttt{MaintiDocMessage} et \texttt{\_MaintiDocChatScreenState} :
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{\_sendQuestion([overrideQuestion])}} : envoie la question, la photo base64, l'équipement (\texttt{SAN-LAB-2000}), le rôle RBAC sélectionné (\texttt{\_selectedGroup} : \texttt{tech\_san} ou \texttt{visiteur\_externe}) et le drapeau \texttt{request\_ticket}. Décode le flux \textbf{SSE} ligne par ligne (\texttt{event: status}, \texttt{event: token}, \texttt{event: final}) pour afficher l'étape LangGraph en direct puis le texte et les métadonnées finales.
+    \item \textbf{\texttt{\_handleTicketApproval(...)}} : déclenché uniquement sur action explicite du technicien (\textit{Approuver et créer} ou \textit{Annuler}) ; appelle \texttt{POST /mantidoc/approve-ticket} avec le \texttt{thread\_id} et les éventuels titre/description modifiés, puis affiche le numéro de ticket retourné par SQLite/MCP (\texttt{TCK-...}).
+    \item \textbf{\texttt{\_buildTicketApprovalCard(...)}} : carte interactive de révision HITL permettant d'éditer titre et description avant soumission.
+    \item \textbf{Méthodes complémentaires} : \texttt{\_pickImage(ImageSource)} (caméra ou galerie), \texttt{\_openMemoryImageLightbox()}, \texttt{\_showCorpusAndMcpSheet()}, \texttt{\_statusColor()}, \texttt{\_statusBgColor()}, \texttt{\_statusLabel()}, \texttt{\_buildLoadingBanner()}, \texttt{\_buildAssistantCard()} (badges de statut, puces de citations vérifiées \texttt{document\_id $\cdot$ p.X $\cdot$ element\_id}, encart d'incertitudes et question de clarification).
+\end{itemize}
+
+\section{\texttt{screens/qdrant\_visualizer\_screen.dart}}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{initState()}} : sur mobile/desktop (\texttt{!kIsWeb}), configure un \texttt{WebViewController} avec JavaScript activé et charge \texttt{widget.url} (\texttt{.../visualize}). Sur Flutter Web (\texttt{kIsWeb}), propose une carte dédiée ouvrant le graphe dans un nouvel onglet.
+    \item \textbf{\texttt{\_openInBrowser()}} : lance l'URL dans le navigateur externe via \texttt{url\_launcher}.
+\end{itemize}
+
+% ==========================================================
+% CHAPITRE 8 : INFRASTRUCTURE, NOTEBOOKS & SÉCURITÉ
+% ==========================================================
+\chapter{Infrastructure, Notebooks, Tests et Limites}
+
+\section{Docker, Environnements et Exclusion Git}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{docker-compose.yml}} : déploie le service \texttt{qdrant} (\texttt{qdrant/qdrant:latest}) sur les ports \texttt{6333} (REST API \& Web Dashboard) et \texttt{6334} (gRPC) avec volume persistant \texttt{qdrant\_storage}.
+    \item \textbf{\texttt{backend\_rag/.env.example} \& \texttt{frontend/.env.example}} : modèles d'environnement alignés sur la configuration réelle (Ollama, Qdrant, paramètres de benchmark, reranker/MLflow, URL backend et clés Supabase anonymisées).
+    \item \textbf{\texttt{.gitignore}} : exclut secrets (\texttt{.env}, \texttt{*.env}, \texttt{.env.*}), environnements virtuels (\texttt{.venv/}), bases locales (\texttt{*.db} pour \texttt{mlflow.db} et \texttt{maintenance.db}), données volumineuses (\texttt{backend\_rag/data/}), poids fine-tunés (\texttt{backend\_rag/models/}), checkpoints (\texttt{backend\_rag/checkpoints/}), artefacts MLflow (\texttt{mlruns/}, \texttt{mlartifacts/}), builds Flutter et fichiers LaTeX temporaires, tout en ancrant \texttt{/screens/} à la racine pour préserver \texttt{frontend/lib/screens/} et \texttt{docs/screens/}.
+\end{itemize}
+
+\section{Artefacts de R\&D, Validation et Limites}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{\texttt{notebooks/MaintiDoc\_SAN\_Qwen3\_8\_JSON\_c.ipynb}} : notebook de prototypage initial (extraction PyMuPDF, LlamaIndex/BGE-M3, CLIP, RRF et inférence Qwen JSON) ayant servi de socle de conception au module industriel \texttt{src/mantidoc/}.
+    \item \textbf{\texttt{docs/tests-et-validation-multimodale-maintidoc.md}} : consigne les résultats MLflow du reranker et les 8 scénarios validés (recherche documentaire, refus d'extrapolation sur voyant orange texte et photo, corrélation MCP + brouillon ticket, création \texttt{TCK-ECB8F7} après validation SHA-256, blocage RBAC visiteur, blocage anti-injection, et explication du schéma \texttt{FIG-02}).
+    \item \textbf{\texttt{docs/fiche-de-limites-maintidoc.md}} : rappelle que MaintiDoc est un prototype pédagogique d'aide documentaire (\texttt{SAN-LAB 2000}) ne disposant d'aucune commande matérielle (aucun failover, zoning ou suppression LUN), et que la validation automatique des citations vérifie l'existence structurelle des références sans remplacer le jugement d'un technicien habilité.
+\end{itemize}
+
+\begin{warnbox}{Compilation de ce document LaTeX en PDF}
+Exécutez deux passes avec \texttt{pdflatex} depuis la racine du projet (\texttt{aitlahcen\_app/}) pour générer la table des matières et les liens hypertextes :
+\begin{verbatim}
+pdflatex documentation_technique_complete.tex
+pdflatex documentation_technique_complete.tex
+\end{verbatim}
+\end{warnbox}
+
+\end{document}

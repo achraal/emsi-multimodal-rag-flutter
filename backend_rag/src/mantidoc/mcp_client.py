@@ -1,18 +1,14 @@
 """Client MCP Maintenance pour la consultation d'historique et la création de tickets."""
 from __future__ import annotations
 
-import os
+import sys
 from typing import Any
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from src.core.config import settings
 from src.mantidoc.guardrails import sanitize_untrusted_text
-
-MCP_SERVER_SCRIPT = os.getenv(
-    "MCP_MAINTENANCE_SCRIPT",
-    "../mcp_maintenance/server.py",
-)
 
 
 class MaintenanceMCPClient:
@@ -29,7 +25,10 @@ class MaintenanceMCPClient:
 
     async def _call_tool(self, tool_name: str, arguments: dict[str, Any]) -> str:
         self._check_budget()
-        server_params = StdioServerParameters(command="python", args=[MCP_SERVER_SCRIPT])
+        server_params = StdioServerParameters(
+            command=sys.executable,
+            args=[str(settings.MCP_MAINTENANCE_SCRIPT)],
+        )
         async with stdio_client(server_params) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()

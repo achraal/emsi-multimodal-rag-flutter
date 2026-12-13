@@ -1,17 +1,24 @@
-"""Fine-tuning ciblé du reranker multilingue et évaluation MLflow (nDCG@5, MRR@10)."""
+﻿"""Fine-tuning ciblé du reranker multilingue et évaluation MLflow (nDCG@5, MRR@10)."""
 from __future__ import annotations
 
+import gc
 import json
 import math
+import shutil
 from pathlib import Path
 
 import mlflow
 from sentence_transformers import CrossEncoder, InputExample
 from torch.utils.data import DataLoader
 
-DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "mantidoc" / "reranker_dataset"
-OUTPUT_MODEL_DIR = Path(__file__).resolve().parents[2] / "models" / "maintidoc-reranker-v1"
-BASE_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+from src.core.config import BACKEND_ROOT, settings
+
+DATA_DIR = BACKEND_ROOT / "data" / "mantidoc" / "reranker_dataset"
+
+
+def _resolve_output_dir() -> Path:
+    out = Path(settings.RERANKER_OUTPUT_DIR)
+    return out if out.is_absolute() else (BACKEND_ROOT / out)
 
 
 def compute_ranking_metrics(model: CrossEncoder, eval_queries: list[dict]) -> dict[str, float]:
@@ -43,13 +50,14 @@ def compute_ranking_metrics(model: CrossEncoder, eval_queries: list[dict]) -> di
         ndcg_total += (dcg / idcg) if idcg > 0 else 0.0
 
     n = max(len(eval_queries), 1)
-    return {"nDCG@5": round(ndcg_total / n, 4), "MRR@10": round(mrr_total / n, 4)}
+    return {"nDCG_at_5": round(ndcg_total / n, 4), "MRR_at_10": round(mrr_total / n, 4)}
 
 
 def train_and_evaluate(epochs: int = 2, batch_size: int = 8) -> None:
     """Entraîne le cross-encoder sur CPU et journalise la comparaison avant/après dans MLflow."""
     train_file = DATA_DIR / "train_triplets.jsonl"
     test_file = DATA_DIR / "test_eval.json"
+    output_model_dir = _resolve_output_dir()
 
     if not train_file.exists() or not test_file.exists():
         raise FileNotFoundError(
@@ -65,17 +73,17 @@ def train_and_evaluate(epochs: int = 2, batch_size: int = 8) -> None:
 
     eval_queries = json.loads(test_file.read_text(encoding="utf-8"))
 
-    mlflow.set_experiment("MaintiDoc_Reranker_Finetuning")
+    mlflow.set_experiment(settings.MLFLOW_EXPERIMENT_NAME)
     with mlflow.start_run(run_name="mmarco-mMiniLMv2-SAN"):
         mlflow.log_params({
-            "base_model": BASE_MODEL,
+            "base_model": settings.RERANKER_BASE_MODEL,
             "train_pairs": len(train_examples),
             "epochs": epochs,
             "batch_size": batch_size,
         })
 
         # 1. Évaluation avant adaptation (Reranker d'origine)
-        base_model = CrossEncoder(BASE_MODEL, num_labels=1, device="cpu")
+        base_model = CrossEncoder(settings.RERANKER_BASE_MODEL, num_labels=1, device="cpu")
         baseline_metrics = compute_ranking_metrics(base_model, eval_queries)
         mlflow.log_metrics({f"baseline_{k}": v for k, v in baseline_metrics.items()})
 
@@ -88,10 +96,14 @@ def train_and_evaluate(epochs: int = 2, batch_size: int = 8) -> None:
             show_progress_bar=True,
         )
 
-        # 3. Évaluation après adaptation
-        OUTPUT_MODEL_DIR.mkdir(parents=True, exist_ok=True)
-        base_model.save(str(OUTPUT_MODEL_DIR))
-        tuned_model = CrossEncoder(str(OUTPUT_MODEL_DIR), device="cpu")
+        # 3. Sauvegarde sécurisée sous Windows (évite os error 1224 sur safetensors)
+        gc.collect()
+        if output_model_dir.exists():
+            shutil.rmtree(output_model_dir, ignore_errors=True)
+        output_model_dir.mkdir(parents=True, exist_ok=True)
+        base_model.save(str(output_model_dir), safe_serialization=False)
+
+        tuned_model = CrossEncoder(str(output_model_dir), device="cpu")
         tuned_metrics = compute_ranking_metrics(tuned_model, eval_queries)
         mlflow.log_metrics({f"finetuned_{k}": v for k, v in tuned_metrics.items()})
 

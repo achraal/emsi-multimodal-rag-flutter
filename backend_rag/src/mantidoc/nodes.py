@@ -18,15 +18,12 @@ from src.mantidoc.guardrails import (
 from src.mantidoc.mcp_client import MaintenanceMCPClient
 from src.mantidoc.retrieval import hybrid_search_and_rerank
 from src.mantidoc.schemas import (
-    Citation,
     MaintiDocResponse,
     ProposedTicketAction,
     VisualAnalysisResult,
 )
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
-OLLAMA_HOST = getattr(settings, "OLLAMA_BASE_URL", "http://127.0.0.1:11434")
-LLM_MODEL = getattr(settings, "LLM_MODEL", "qwen3.5:4b")
 
 
 def _load_prompt(filename: str) -> tuple[str, str]:
@@ -50,18 +47,42 @@ class AgentState(TypedDict, total=False):
     ticket_approved: bool
 
 
-def _chat_ollama_json(system_prompt: str, user_content: str, images_b64: list[str] | None = None) -> dict:
+def _parse_json_response(raw: str) -> dict:
+    """Nettoie les éventuels blocs ```json ... ``` et parse l'objet JSON."""
+    cleaned = (raw or "").strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+    obj = json.loads(cleaned)
+    if not isinstance(obj, dict):
+        raise ValueError("La sortie du modèle n'est pas un objet JSON valide.")
+    return obj
+
+
+def _chat_ollama_json(
+    system_prompt: str,
+    user_content: str,
+    images_b64: list[str] | None = None,
+) -> dict:
     msg: dict[str, Any] = {"role": "user", "content": user_content}
     if images_b64:
         msg["images"] = images_b64
-    client = Client(host=OLLAMA_HOST, timeout=120)
-    resp = client.chat(
-        model=LLM_MODEL,
-        messages=[{"role": "system", "content": system_prompt}, msg],
-        format="json",
-        options={"temperature": 0, "num_ctx": 4096},
+    client = Client(
+        host=settings.OLLAMA_BASE_URL,
+        timeout=settings.REQUEST_TIMEOUT_SEC,
     )
-    return json.loads(resp.message.content)
+    resp = client.chat(
+        model=settings.LLM_MODEL,
+        messages=[{"role": "system", "content": system_prompt}, msg],
+        think=False,
+        format="json",
+        options={"temperature": 0, "num_ctx": 4096, "num_predict": 1400},
+    )
+    return _parse_json_response(resp.message.content)
 
 
 def node_verify_access(state: AgentState) -> AgentState:
@@ -93,6 +114,9 @@ def node_analyze_visual(state: AgentState) -> AgentState:
             ).model_dump()
         }
 
+    if state.get("llm_calls", 0) >= settings.LLM_MAX_CALLS:
+        raise RuntimeError(f"Budget maximum de {settings.LLM_MAX_CALLS} appels modèle dépassé.")
+
     sys_prompt, _ = _load_prompt("visual_analysis_v1.yaml")
     raw_json = _chat_ollama_json(
         sys_prompt,
@@ -121,7 +145,7 @@ def node_retrieve_evidence(state: AgentState) -> AgentState:
 
 async def node_consult_mcp(state: AgentState) -> AgentState:
     """Étape 4 : Consultation de l'historique et des tickets ouverts via MCP."""
-    mcp = MaintenanceMCPClient(max_calls=3)
+    mcp = MaintenanceMCPClient(max_calls=settings.MCP_MAX_CALLS)
     eq_id = state.get("equipment_id", "SAN-LAB-2000")
     groups = state.get("user_groups", [])
     try:
@@ -134,8 +158,9 @@ async def node_consult_mcp(state: AgentState) -> AgentState:
 
 def node_generate_and_verify(state: AgentState) -> AgentState:
     """Étape 5 : Génération de la réponse JSON, vérification des citations et brouillon de ticket."""
-    if state.get("llm_calls", 0) >= 6:
-        raise RuntimeError("Budget maximum de 6 appels modèle dépassé.")
+    llm_calls = state.get("llm_calls", 0)
+    if llm_calls >= settings.LLM_MAX_CALLS:
+        raise RuntimeError(f"Budget maximum de {settings.LLM_MAX_CALLS} appels modèle dépassé.")
 
     evidence = state.get("evidence", [])
     if not evidence:
@@ -166,6 +191,8 @@ def node_generate_and_verify(state: AgentState) -> AgentState:
     )
 
     raw_answer = _chat_ollama_json(sys_prompt, user_prompt)
+    llm_calls += 1
+
     verified_citations, citation_errors = validate_citations(
         raw_answer.get("citations", []), evidence
     )
@@ -173,6 +200,8 @@ def node_generate_and_verify(state: AgentState) -> AgentState:
 
     proposed_action = None
     if state.get("request_ticket") and raw_answer.get("status") == "answered":
+        if llm_calls >= settings.LLM_MAX_CALLS:
+            raise RuntimeError(f"Budget maximum de {settings.LLM_MAX_CALLS} appels modèle dépassé.")
         t_prompt, _ = _load_prompt("ticket_draft_v1.yaml")
         draft_raw = _chat_ollama_json(
             t_prompt,
@@ -180,6 +209,7 @@ def node_generate_and_verify(state: AgentState) -> AgentState:
             f"Diagnostic : {raw_answer.get('answer')}\n"
             f"Historique MCP : {state.get('mcp_history', '')}",
         )
+        llm_calls += 1
         idem_seed = f"{state.get('user_id')}|{draft_raw['equipment_id']}|{draft_raw['title']}"
         proposed_action = ProposedTicketAction(
             equipment_id=draft_raw["equipment_id"],
@@ -197,12 +227,12 @@ def node_generate_and_verify(state: AgentState) -> AgentState:
         clarification_question=raw_answer.get("clarification_question"),
         proposed_action=proposed_action,
         execution_meta={
-            "llm_model": LLM_MODEL,
+            "llm_model": settings.LLM_MODEL,
             "prompt_version": prompt_ver,
             "reranker_version": state.get("reranker_version", "unknown"),
         },
     )
     return {
         "final_response": final_resp.model_dump(),
-        "llm_calls": state.get("llm_calls", 0) + 1,
+        "llm_calls": llm_calls,
     }

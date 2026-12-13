@@ -1,6 +1,7 @@
 # Environment variables & secrets
 .env
 *.env
+.env.*
 !.env.example
 
 # Logs
@@ -12,8 +13,9 @@
 *.iml
 *.ipr
 *.iws
+*.swp
 
-# Python & Virtual Environments
+# Python, uv & Virtual Environments
 __pycache__/
 *.py[cod]
 *$py.class
@@ -25,19 +27,36 @@ ENV/
 build/
 dist/
 *.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 
 # Vector Stores & Generated Data
 chroma_db/
 backend_rag/chroma_db/
 qdrant_storage/
 backend_rag/qdrant_storage/
-backend_rag/data/extracted_images/
+backend_rag/data/
+*questions.txt
 
-# Flutter & Dart
+# SQLite, MLflow, Models & Training Checkpoints
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+mlruns/
+mlartifacts/
+backend_rag/models/
+backend_rag/checkpoints/
+
+# Flutter, Dart & Mobile Builds
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
 .packages
+.pub-cache/
+.pub/
 frontend/build/
 frontend/.dart_tool/
 frontend/.flutter-plugins
@@ -45,13 +64,28 @@ frontend/.flutter-plugins-dependencies
 frontend/.packages
 frontend/android/.gradle/
 frontend/android/local.properties
+**/*.keystore
+**/*.jks
+key.properties
+*.apk
+*.aab
+*.ipa
+
+# LaTeX Build Artifacts
+*.aux
+*.toc
+*.out
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
 
 # Operating System Files
 .DS_Store
 Thumbs.db
-screens/
-# SQLite, MLflow & Models
-*.db
-mlruns/
-backend_rag/models/
-backend_rag/data/mantidoc/extracted_images/
+
+# Legacy root screenshots directory (keeps frontend/lib/screens/ and docs/screens/ tracked)
+/screens/
